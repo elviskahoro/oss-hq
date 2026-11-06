@@ -1,0 +1,26 @@
+scripts/conductor-startup-script-cloud.sh
+  s_8b89f990d4d8f6::t_6ddb60e9ab035d 4,46,84,200,971-974,1049,1082,1086-1089,1093,1097,1110-1113,1119,1123-1125,1131,1147,1151,1164-1169,1193-1197
+scripts/conductor-startup-script-cloud-test.sh
+  s_8b89f990d4d8f6::t_6ddb60e9ab035d 704-708,734
+  s_8b89f990d4d8f6::t_1097993b07df16 669
+scripts/validate-pins.sh
+  s_8b89f990d4d8f6::t_6ddb60e9ab035d 5,29,168,174
+skills/conductor-startup-script/SKILL.md
+  s_8b89f990d4d8f6::t_6ddb60e9ab035d 36,58,68-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f0aee63771e88d41eb4bba1bb0f5f12e735bcc95",
+  "prompts": {},
+  "sessions": {
+    "s_8b89f990d4d8f6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "189a9d0c-1ea3-53c1-8e7f-03dcbdd3e5fb",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}
