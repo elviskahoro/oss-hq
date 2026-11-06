@@ -1,0 +1,28 @@
+scripts/conductor-startup-script-cloud.sh
+  s_8b89f990d4d8f6::t_ea69cf568ba235 1033-1039
+scripts/dagger_startup_tools_test.py
+  s_8b89f990d4d8f6::t_d74b962ad66030 72-73
+  s_8b89f990d4d8f6::t_ea4d577c05911e 34-39
+  s_8b89f990d4d8f6::t_197401784dc111 66-71,75-77
+  s_8b89f990d4d8f6::t_14c57b4fb13b4c 1-33,40-65,74,78-90
+scripts/startup-tools-integration-check.sh
+  s_8b89f990d4d8f6::t_14c57b4fb13b4c 1-35,37-41,49,51-104,107-118
+  s_8b89f990d4d8f6::t_ea69cf568ba235 36,42-48,105-106
+  s_8b89f990d4d8f6::t_349587fed51563 50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d65ee6f65e0119f4d2e9181648b7d8ad49a25219",
+  "prompts": {},
+  "sessions": {
+    "s_8b89f990d4d8f6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "189a9d0c-1ea3-53c1-8e7f-03dcbdd3e5fb",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}
