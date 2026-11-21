@@ -1,0 +1,23 @@
+prompts/conductor/general.md
+  s_84bbbf898237d9::t_d2ee905c3cba42 43,46-48
+  s_84bbbf898237d9::t_d3aae816f3cb2c 49
+.conductor/settings.toml
+  s_84bbbf898237d9::t_d2ee905c3cba42 910,913-915
+  s_84bbbf898237d9::t_9d06f927a651c5 916
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "81263b4a7fe05a3a3147f1791b48b1ca600f02c5",
+  "prompts": {},
+  "sessions": {
+    "s_84bbbf898237d9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3626a63a-1ab1-4378-8716-4a99d3a65ce7",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}
