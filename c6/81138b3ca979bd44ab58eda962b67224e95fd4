@@ -1,0 +1,19 @@
+.gitignore
+  s_ef3cab886841d6::t_f69c71d2f9e698 19-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c681138b3ca979bd44ab58eda962b67224e95fd4",
+  "prompts": {},
+  "sessions": {
+    "s_ef3cab886841d6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9a7d0235-e3e8-44a8-b90c-f76d98725d7c",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}
