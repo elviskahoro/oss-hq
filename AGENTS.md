@@ -69,7 +69,7 @@ Repos should hold pointers, not copies: `install-conductor-prompts.py --pointers
 
 ### Notification dispatch template
 
-[`.rwx/notification-log.yml`](.rwx/notification-log.yml) (Dagger pipeline [`ci/notification_log.py`](ci/notification_log.py)) is the template for an RWX notification dispatch definition: a `dispatch` trigger with a required `notification` param, which RWX needs before a notification can start a run. It only logs the payload (no secrets, no side effects). Copied from SanhedrinTech/isabel-may#187. Adopt it by copying both files and changing the clone URL, then attach it in the RWX UI under Delivery methods > Dispatch run > notification-log. Test: `rwx run .rwx/notification-log.yml --wait --init notification='{"eventName":"run_completed","runId":"x"}'`.
+[`.rwx/notification-log.yml`](.rwx/notification-log.yml) (Dagger pipeline [`ci/notification_log.py`](ci/notification_log.py)) is the template for an RWX notification dispatch definition: a `dispatch` trigger with a required `notification` param, which RWX needs before a notification can start a run. It only logs the payload (no secrets, no side effects). Copied from SanhedrinTech/isabel-may#187. Adopt it by pointing an agent at [`prompts/rwx-notification-dispatch.md`](prompts/rwx-notification-dispatch.md) (or copy both files and change the clone URL), then attach it in the RWX UI under Delivery methods > Dispatch run > notification-log. Test: `rwx run .rwx/notification-log.yml --wait --init notification='{"eventName":"run_completed","runId":"x"}'`.
 
 ### Tracking upstream issues
 
