@@ -12,7 +12,7 @@ vaults `roborev` / `pullfrog` (`KILO_*` vars, `KILO_API_KEY`) and call the
 packages at 1.x. Those vaults were deleted. Move both wrappers to:
 
 - the `code-review` RWX vault (Vercel AI Gateway),
-- packages `elviskahoro/roborev 2.0.2` and `elviskahoro/pullfrog 2.0.1`, which
+- packages `elviskahoro/roborev 2.0.2` and `elviskahoro/pullfrog 2.0.2`, which
   try an ordered model list (free models first, paid
   `deepseek/deepseek-v4.1-flash-1017` last) and fall through on a failed
   preflight, error or missing verdict.
@@ -29,7 +29,7 @@ repo-specific values (`review-guidelines`, concurrency pool ids).
    Never print a token or secret value.
 2. **Find the old config.** `grep -rn "vaults\.\(roborev\|pullfrog\)\|KILO_\|GATEWAY_.*OVERRIDE" .rwx .roborev.toml AGENTS.md CLAUDE.md skills docs 2>/dev/null`.
 3. **Wrappers.** In `.rwx/roborev.yml` and `.rwx/pullfrog.yml`:
-   - bump to `elviskahoro/roborev 2.0.2` / `elviskahoro/pullfrog 2.0.1`;
+   - bump to `elviskahoro/roborev 2.0.2` / `elviskahoro/pullfrog 2.0.2`;
    - replace all `kilo-*` / override params with exactly:
      ```yaml
      gateway-models: ${{ vaults['code-review'].vars.GATEWAY_MODELS }}
