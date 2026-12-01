@@ -11,10 +11,10 @@ Reviewers don't want agent PRs without a green build, and agents often can't run
 
 ## Linking to the RWX UI
 
-The `rwx` CLI prints no URLs for vaults. When the user asks for a link, build it from the org name in `rwx whoami`; never guess a path or send them to `cloud.rwx.com/vaults`.
+The `rwx` CLI prints no URLs for vaults. When the user asks for a link, build it from the org name in `rwx whoami`; never guess other paths or send them to `cloud.rwx.com/vaults`.
 
-- Vault list: `https://cloud.rwx.com/<org>/vaults` (e.g. `https://cloud.rwx.com/elviskahoro/vaults`). Name the vault to open from the list; the per-vault URL is unconfirmed, so don't invent one.
-- Vault IDs come from `rwx vaults show <name>`.
+- Vault list: `https://cloud.rwx.com/<org>/vaults`.
+- One vault: `https://cloud.rwx.com/<org>/vaults/<vault-id>/secrets` (confirmed; e.g. `https://cloud.rwx.com/elviskahoro/vaults/bd9664d9-9fe6-4c12-974a-b89ab65127e7/secrets`). Get the ID with `rwx vaults show <name>`; I have not checked other tabs such as vars or access.
 - UI-only steps (attaching a GitHub app to a vault) happen there.
 
 ## Authentication
