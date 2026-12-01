@@ -67,8 +67,9 @@ repo-specific values (`review-guidelines`, concurrency pool ids).
 One model per line: `id|context|max-output|timeout-seconds`, tried top to
 bottom. Only the first model runs on a normal PR; the next runs only if it
 fails (preflight error, timeout, or no verdict). Current list:
-`nvidia/nemotron-3.5-lightning-free` (free, primary), then paid
-`deepseek/deepseek-v4.1-flash-1017` (fallback). Change
+`nvidia/nemotron-3.5-lightning-free` (free, primary), `reflection/beam-free`,
+`scaledown/toolcall` (free, untested on real reviews), then paid
+`deepseek/deepseek-v4.1-flash-1017` (last fallback). Change
 order or entries by editing the vault var; no repo change is needed. Rank new
 candidates with https://providers.dottxt.ai/llms.txt (tool-call reliability;
 free pools are separate) and probe the gateway with a tool-call request before
