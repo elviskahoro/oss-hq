@@ -65,9 +65,11 @@ repo-specific values (`review-guidelines`, concurrency pool ids).
 ## Reference: `GATEWAY_MODELS` format
 
 One model per line: `id|context|max-output|timeout-seconds`, tried top to
-bottom. Current order: `recursive/flint-v1.0`,
-`nvidia/nemotron-3.5-lightning-free`, `reflection/beam-free`,
-`scaledown/toolcall`, then paid `deepseek/deepseek-v4.1-flash-1017`. Change
+bottom. Only the first model runs on a normal PR; the next runs only if it
+fails (preflight error, timeout, or no verdict). Current list:
+`nvidia/nemotron-3.5-lightning-free` (free, primary), then paid
+`deepseek/deepseek-v4.1-flash-1017` (fallback). `recursive/flint-v1.0` was
+dropped: it answers but is 6-8x slower and times out on real reviews. Change
 order or entries by editing the vault var; no repo change is needed. Rank new
 candidates with https://providers.dottxt.ai/llms.txt (tool-call reliability;
 free pools are separate) and probe the gateway with a tool-call request before
