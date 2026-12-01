@@ -9,7 +9,9 @@ Three kinds of content live here:
 - **Top-level `*-handoff.md` / `*-research.md` files** — point-in-time session
   artifacts (agent handoffs, decision research) kept for reference. They are
   not installable prompts and follow no schema.
-- **Top-level reusable prompts** (e.g. `rwx-dagger-migration.md`) — durable,
+- **Top-level reusable prompts** (e.g. `rwx-dagger-migration.md`,
+  `roborev-pullfrog-code-review-vault-migration.md`,
+  `roborev-pullfrog-adopt-pipeline.md`) — durable,
   repo-agnostic prompts you paste into an agent in another repo. Maintained here
   as references; not installed into `[prompts]` slots and not covered by the
   installer's drift check.
@@ -122,7 +124,7 @@ from a removed source.
 
 - Roborev runs only through the dispatch-only RWX pipeline
   (`rwx run .rwx/roborev.yml --wait`), never as a local `roborev` or `pi`
-  invocation; the sandbox has neither and needs no `KILO_API_KEY`.
+  invocation; the sandbox has neither and needs no `AI_GATEWAY_API_KEY`.
 - Roborev reviews are always blocking, never fire-and-forget: the
   pipeline blocks (`--wait`) and fails closed, so a missing verdict is never
   treated as clean.

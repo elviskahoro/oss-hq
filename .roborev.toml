@@ -3,8 +3,8 @@
 # skills/roborev-rwx/SKILL.md). Reviews are blocking; no post-commit
 # auto-review hook is used.
 #
-# Review with the pi agent via the Kilo gateway (KILO_API_KEY comes from the
-# RWX `roborev` vault). The model line is only a default; .rwx/roborev.yml
-# overrides it from the vault var KILO_MODEL.
+# Review with the pi agent via the Vercel AI Gateway (AI_GATEWAY_API_KEY comes from the
+# RWX `code-review` vault). The model line is only a default; .rwx/roborev.yml
+# sets it per attempt from the vault var GATEWAY_MODELS.
 agent = "pi"
-model = "kilo/deepseek/deepseek-v4-flash"
+model = "vercel/deepseek/deepseek-v4.1-flash-1017"
