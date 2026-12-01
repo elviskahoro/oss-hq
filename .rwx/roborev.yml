@@ -36,13 +36,9 @@ tasks:
 
   - key: roborev
     use: code
-    call: elviskahoro/roborev 1.0.0
+    call: elviskahoro/roborev 2.0.0
     with:
-      kilo-model: ${{ vaults.roborev.vars.KILO_MODEL }}
-      kilo-base-url: ${{ vaults.roborev.vars.KILO_BASE_URL }}
-      kilo-org-id: ${{ vaults.roborev.vars.KILO_ORG_ID }}
-      kilo-context: ${{ vaults.roborev.vars.KILO_CONTEXT }}
-      kilo-max-output: ${{ vaults.roborev.vars.KILO_MAX_OUTPUT }}
-      kilo-api-key: ${{ vaults.roborev.secrets.KILO_API_KEY }}
+      gateway-models: ${{ vaults['code-review'].vars.GATEWAY_MODELS }}
+      gateway-api-key: ${{ vaults['code-review'].secrets.AI_GATEWAY_API_KEY }}
       repository: elviskahoro/oss-hq
       github-token: ${{ github['elviskahoro'].token }}

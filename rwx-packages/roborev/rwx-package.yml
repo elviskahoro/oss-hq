@@ -1,30 +1,18 @@
 # Shared roborev review pipeline. Call it from a repo's thin .rwx/roborev.yml
-# (see README.md). Reads KILO_* vars and KILO_API_KEY from the `roborev` vault.
+# (see README.md). Reads GATEWAY_MODELS and AI_GATEWAY_API_KEY from the `code-review` vault.
 package:
   name: elviskahoro/roborev
-  version: 1.0.0
-  description: Run roborev (pi agent via the Kilo gateway) on local work against origin/main and fail unless the verdict is Review Passed.
+  version: 2.0.0
+  description: Run roborev (pi agent via the Vercel AI Gateway, trying an ordered model list) on local work against origin/main and fail unless the verdict is Review Passed.
   source_code_url: https://github.com/elviskahoro/oss-hq/tree/main/rwx-packages/roborev
   issue_tracker_url: https://github.com/elviskahoro/oss-hq/issues
   visibility: private
   parameters:
-    kilo-model:
-      description: "From the roborev vault (kilo-model)"
+    gateway-models:
+      description: "From the code-review vault (GATEWAY_MODELS): one model per line, `id|context|max-output|timeout-seconds`, tried in order (free first, paid last)"
       required: true
-    kilo-base-url:
-      description: "From the roborev vault (kilo-base-url)"
-      required: true
-    kilo-org-id:
-      description: "From the roborev vault (kilo-org-id)"
-      required: true
-    kilo-context:
-      description: "From the roborev vault (kilo-context)"
-      required: true
-    kilo-max-output:
-      description: "From the roborev vault (kilo-max-output)"
-      required: true
-    kilo-api-key:
-      description: "From the roborev vault (kilo-api-key)"
+    gateway-api-key:
+      description: "From the code-review vault (AI_GATEWAY_API_KEY)"
       required: true
     repository:
       description: "owner/name of the repository under review"
@@ -36,7 +24,7 @@ package:
       description: "Contents of .roborev.toml, used only when the repo has none"
       default: |
         agent = "pi"
-        model = "kilo/placeholder"
+        model = "vercel/placeholder"
     review-guidelines:
       description: "Extra review guidelines appended to .roborev.toml as review_guidelines, used only when the repo has none"
       default: ""
@@ -56,11 +44,8 @@ tasks:
       ROBOREV_VERSION: 0.63.0
       PI_VERSION: 1.4.0
       ROBOREV_SHA256: c7dbbefed91747b80d04498358fa0207880adb7e2b57c95677214195a3ece887
-      KILO_MODEL: ${{ params.kilo-model }}
-      KILO_BASE_URL: ${{ params.kilo-base-url }}
-      KILO_ORG_ID: ${{ params.kilo-org-id }}
-      KILO_CONTEXT: ${{ params.kilo-context }}
-      KILO_MAX_OUTPUT: ${{ params.kilo-max-output }}
+      GATEWAY_MODELS: ${{ params.gateway-models }}
+      GATEWAY_BASE_URL: https://ai-gateway.vercel.sh/v1
       DEFAULT_ROBOREV_TOML: ${{ params.roborev-toml }}
       REVIEW_GUIDELINES: ${{ params.review-guidelines }}
     run: |
@@ -82,17 +67,21 @@ tasks:
       npm install -g "@earendil-works/pi-coding-agent@${PI_VERSION}"
       pi --version
       # Key is exported here, not in env:, so Semgrep's workflow-env-secret passes.
-      export KILO_API_KEY="${{ params.kilo-api-key }}"
-      [ -n "$KILO_API_KEY" ] || { echo "error: KILO_API_KEY unavailable" >&2; exit 1; }
-      # Register the Kilo gateway as a pi provider (pi has no built-in one).
+      export AI_GATEWAY_API_KEY="${{ params.gateway-api-key }}"
+      [ -n "$AI_GATEWAY_API_KEY" ] || { echo "error: AI_GATEWAY_API_KEY unavailable" >&2; exit 1; }
+      # Register every candidate under one Vercel AI Gateway pi provider.
       mkdir -p "$HOME/.pi/agent"
       node -e '
         const e = process.env;
-        require("fs").writeFileSync(e.HOME + "/.pi/agent/models.json", JSON.stringify({providers: {kilo: {
-          name: "Kilo Gateway", baseUrl: e.KILO_BASE_URL, api: "openai-completions",
-          apiKey: "$KILO_API_KEY", authHeader: true,
-          headers: {"X-KiloCode-OrganizationId": e.KILO_ORG_ID},
-          models: [{id: e.KILO_MODEL, name: e.KILO_MODEL, contextWindow: +e.KILO_CONTEXT, maxTokens: +e.KILO_MAX_OUTPUT}]
+        const models = e.GATEWAY_MODELS.split("\n").map(l => l.trim()).filter(Boolean).map(l => {
+          const [id, ctx, max] = l.split("|");
+          if (!id || !(+ctx > 0) || !(+max > 0)) { console.error("bad GATEWAY_MODELS line: " + l); process.exit(1); }
+          return {id, name: id, contextWindow: +ctx, maxTokens: +max};
+        });
+        if (!models.length) { console.error("GATEWAY_MODELS is empty"); process.exit(1); }
+        require("fs").writeFileSync(e.HOME + "/.pi/agent/models.json", JSON.stringify({providers: {vercel: {
+          name: "Vercel AI Gateway", baseUrl: e.GATEWAY_BASE_URL, api: "openai-completions",
+          apiKey: "$AI_GATEWAY_API_KEY", authHeader: true, models
         }}}, null, 2));
       '
       # The clone's credentials are not kept, so authenticate the fetch.
@@ -106,20 +95,9 @@ tasks:
         git add -A
         git -c user.name=roborev-ci -c user.email=roborev-ci@localhost commit -q -m "local changes under review"
       fi
-      # Select the model from the vault after the commit above, so this edit is
-      # not part of the reviewed diff. .roborev.toml's model line is only a default.
-      sed -i "s|^model = .*|model = \"kilo/${KILO_MODEL}\"|" .roborev.toml
       base="$(git merge-base origin/main HEAD)"
       echo "reviewing ${base}..HEAD"
       git diff --stat "${base}..HEAD" | tail -5
-      # Preflight: roborev hides the agent's stderr, so a broken gateway, key or
-      # model shows up only as "No review output generated". Call pi once
-      # directly and fail with its real output (never the key) if it cannot answer.
-      if ! pi --model "kilo/${KILO_MODEL}" -p "Reply with the single word OK." >pi-preflight.txt 2>&1 || [ ! -s pi-preflight.txt ]; then
-        echo "error: pi agent cannot run (kilo/${KILO_MODEL} via ${KILO_BASE_URL}); its output:" >&2
-        sed "s|${KILO_API_KEY}|***|g" pi-preflight.txt >&2
-        exit 1
-      fi
       # An empty range makes roborev pass without reviewing anything.
       if git diff --quiet "${base}..HEAD"; then
         echo "error: nothing to review in ${base}..HEAD (commit your changes before running)" >&2
@@ -129,22 +107,43 @@ tasks:
       # `roborev ci review` exits 0 even with findings, so gate on the verdict
       # header ("Review Passed" vs "Review Complete"/"Review Failed"). Fails
       # closed if no verdict is printed.
-      # The Kilo model sometimes writes its tool calls as plain text (a
-      # <｜DSML｜tool_calls> block) instead of calling them, so pi ends the turn
-      # with no review (#218). Such output has no verdict, so retry it.
+      # Some models write tool calls as plain text (a <｜DSML｜tool_calls>
+      # block) instead of calling them, so pi ends the turn with no review
+      # (#218). Such output has no verdict, so it counts as a failed attempt.
       verdict_ok() {
         grep -q "^## roborev: Review" roborev-output.txt \
           && ! grep -q "^<｜DSML｜\|^<tool_call" roborev-output.txt
       }
-      for attempt in 1 2 3 4; do
-        roborev ci review "${args[@]}" 2>&1 | tee roborev-output.txt || true
-        if verdict_ok; then break; fi
-        echo "attempt ${attempt}: roborev returned no usable verdict" >&2
-      done
-      if ! verdict_ok; then
-        echo "roborev returned no verdict after retries" >&2
+      # Waterfall: try each model in order (free first, paid last). A model
+      # falls through on a failed preflight (rate limit, quota, outage, bad id)
+      # or on no usable verdict after 2 attempts. 1800s budget for new models.
+      start=$SECONDS
+      decided=""
+      while IFS='|' read -r id _ctx _max _timeout; do
+        [ -n "$id" ] || continue
+        if [ $((SECONDS - start)) -ge 1800 ]; then echo "time budget spent; no more models" >&2; break; fi
+        # Preflight: roborev hides the agent's stderr, so a broken gateway, key
+        # or model shows up only as "No review output generated". Call pi once
+        # directly; on failure show its output (never the key) and move on.
+        if ! pi --model "vercel/${id}" -p "Reply with the single word OK." >pi-preflight.txt 2>&1 || [ ! -s pi-preflight.txt ]; then
+          echo "model ${id}: preflight failed; output:" >&2
+          sed "s|${AI_GATEWAY_API_KEY}|***|g" pi-preflight.txt >&2
+          continue
+        fi
+        # Edit after the commit above, so it is not part of the reviewed diff.
+        sed -i "s|^model = .*|model = \"vercel/${id}\"|" .roborev.toml
+        for attempt in 1 2; do
+          echo "model ${id}: attempt ${attempt}"
+          roborev ci review "${args[@]}" 2>&1 | tee roborev-output.txt || true
+          if verdict_ok; then decided="$id"; break 2; fi
+          echo "model ${id}: no usable verdict on attempt ${attempt}" >&2
+        done
+      done <<< "$GATEWAY_MODELS"
+      if [ -z "$decided" ]; then
+        echo "roborev returned no verdict from any model" >&2
         exit 1
       fi
+      echo "verdict decided by ${decided}"
       if ! grep -q "^## roborev: Review Passed" roborev-output.txt; then
         echo "roborev did not pass: see findings above" >&2
         exit 1

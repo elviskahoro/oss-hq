@@ -12,8 +12,8 @@ The logic is the `elviskahoro/roborev` package (`rwx-packages/roborev`); `.rwx/r
 ## Copy it to another repo
 
 1. Copy `.rwx/roborev.yml`; change the clone `repository:` and `GITHUB_REPOSITORY`.
-2. Commit a `.roborev.toml` with `agent` and `model` (the `kilo/` prefix is required for pi; `.rwx/roborev.yml` overrides the model from the `KILO_MODEL` var).
-3. Grant the repo access to the `roborev` RWX vault (secret `KILO_API_KEY`, vars `KILO_*`; allow public repositories for public repos). Never inline the key.
+2. Commit a `.roborev.toml` with `agent` and `model` (the `vercel/` prefix is required for pi; `.rwx/roborev.yml` sets the model per attempt from the `GATEWAY_MODELS` waterfall).
+3. Grant the repo access to the `code-review` RWX vault (secret `AI_GATEWAY_API_KEY`, var `GATEWAY_MODELS`; allow public repositories for public repos). Never inline the key.
 4. `rwx lint .rwx/roborev.yml`, then `rwx run .rwx/roborev.yml --wait`.
 
 ## Bump pins

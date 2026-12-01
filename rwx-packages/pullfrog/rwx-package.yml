@@ -2,32 +2,20 @@
 # .rwx/pullfrog.yml, which owns the trigger, status check and concurrency pools.
 package:
   name: elviskahoro/pullfrog
-  version: 1.0.1
-  description: Review a pull request with Pullfrog via the Kilo gateway and fail unless the structured verdict approves it.
+  version: 2.0.0
+  description: Review a pull request with Pullfrog via the Vercel AI Gateway, trying an ordered model list and fail unless the structured verdict approves it.
   source_code_url: https://github.com/elviskahoro/oss-hq/tree/main/rwx-packages/pullfrog
   issue_tracker_url: https://github.com/elviskahoro/oss-hq/issues
   visibility: private
   parameters:
-    kilo-model:
-      description: "From the roborev vault (kilo-model)"
+    gateway-models:
+      description: "From the code-review vault (GATEWAY_MODELS): one model per line, `id|context|max-output|timeout-seconds`, tried in order (free first, paid last)"
       required: true
-    kilo-base-url:
-      description: "From the roborev vault (kilo-base-url)"
-      required: true
-    kilo-org-id:
-      description: "From the roborev vault (kilo-org-id)"
-      required: true
-    kilo-context:
-      description: "From the roborev vault (kilo-context)"
-      required: true
-    kilo-max-output:
-      description: "From the roborev vault (kilo-max-output)"
-      required: true
-    kilo-api-key:
-      description: "From the roborev vault (kilo-api-key)"
+    gateway-api-key:
+      description: "From the code-review vault (AI_GATEWAY_API_KEY)"
       required: true
     github-token:
-      description: "From the roborev vault (github-token)"
+      description: "From the code-review vault (github-token)"
       required: true
     repository:
       description: "owner/name of the repository"
@@ -92,13 +80,11 @@ tasks:
         In summary, list each finding as `path:line - problem - suggested fix`,
         blocking ones first and marked [blocking]. If you approve, say in one or
         two sentences why the PR is safe to merge.
-      # Kilo Gateway (OpenAI-compatible). Model, URL and org come from vars in
-      # the roborev vault, so changing them needs no repo change.
-      OPENAI_COMPATIBLE_BASE_URL: ${{ params.kilo-base-url }}
-      OPENAI_COMPATIBLE_MODEL: ${{ params.kilo-model }}
-      OPENAI_COMPATIBLE_HEADERS: "X-KiloCode-OrganizationId: ${{ params.kilo-org-id }}"
-      OPENAI_COMPATIBLE_CONTEXT: ${{ params.kilo-context }}
-      OPENAI_COMPATIBLE_MAX_OUTPUT: ${{ params.kilo-max-output }}
+      # Vercel AI Gateway (OpenAI-compatible). The model list comes from a var
+      # in the code-review vault; model, context and max-output are exported per
+      # attempt below.
+      GATEWAY_MODELS: ${{ params.gateway-models }}
+      OPENAI_COMPATIBLE_BASE_URL: https://ai-gateway.vercel.sh/v1
     run: |
       set -euo pipefail
       [ -n "$PR" ] || { echo 'error: pass --init pr=<number>' >&2; exit 2; }
@@ -113,8 +99,8 @@ tasks:
         export REVIEW_PROMPT
       fi
       # Exported here, not in env:, so Semgrep's workflow-env-secret rule passes.
-      export OPENAI_COMPATIBLE_API_KEY="${{ params.kilo-api-key }}"
-      # Short-lived GitHub App token from the roborev vault (app
+      export OPENAI_COMPATIBLE_API_KEY="${{ params.gateway-api-key }}"
+      # Short-lived GitHub App token from the code-review vault (app
       # rwx-automation-elviskahoro; needs Contents and Pull requests read).
       export GH_TOKEN="${{ params.github-token }}"
       [ -n "$GH_TOKEN" ] || { echo 'no GitHub App token from the vault' >&2; exit 1; }
@@ -166,13 +152,29 @@ tasks:
       # The log lives outside the checkout: a file in the working tree makes the
       # runner refuse to check out the PR.
       log=/tmp/pullfrog.log
-      # The model sometimes ends without calling set_output (#218); retry then.
-      for attempt in 1 2 3; do
-        : > "$log"
-        env -u NONCE npx --yes "pullfrog@$PULLFROG_VERSION" gha 2>&1 | tee -a "$log" || true
-        if grep -q "::pullfrog-output::" "$log" && grep "::pullfrog-output::" "$log" | tail -1 | sed 's/.*::pullfrog-output:://' | base64 -d 2>/dev/null | grep -q "$NONCE"; then break; fi
-        echo "attempt ${attempt}: no verdict from pullfrog" >&2
-      done
+      # Waterfall: try each model in order (free first, paid last); stop at the
+      # first run that returns a verdict carrying the nonce. A model that errors
+      # (rate limit, quota, outage, bad id) or ends without calling set_output
+      # (#218) falls through to the next. 1800s budget for starting new models.
+      has_verdict() {
+        grep -q "::pullfrog-output::" "$log" \
+          && grep "::pullfrog-output::" "$log" | tail -1 | sed 's/.*::pullfrog-output:://' | base64 -d 2>/dev/null | grep -q "$NONCE"
+      }
+      start=$SECONDS
+      decided=""
+      while IFS='|' read -r id ctx max tmo; do
+        [ -n "$id" ] || continue
+        if [ $((SECONDS - start)) -ge 1800 ]; then echo "time budget spent; no more models" >&2; break; fi
+        export OPENAI_COMPATIBLE_MODEL="$id" OPENAI_COMPATIBLE_CONTEXT="$ctx" OPENAI_COMPATIBLE_MAX_OUTPUT="$max"
+        for attempt in 1 2; do
+          echo "model ${id}: attempt ${attempt}"
+          : > "$log"
+          timeout "${tmo:-900}" env -u NONCE npx --yes "pullfrog@$PULLFROG_VERSION" gha 2>&1 | tee -a "$log" || true
+          if has_verdict; then decided="$id"; break 2; fi
+          echo "model ${id}: no verdict on attempt ${attempt}" >&2
+        done
+      done <<< "$GATEWAY_MODELS"
+      [ -n "$decided" ] && echo "verdict decided by ${decided}"
 
       # The gate: decode the last ::pullfrog-output:: line and fail unless approve.
       LOG="$log" NONCE="$NONCE" node -e '
