@@ -10,7 +10,8 @@ Three kinds of content live here:
   artifacts (agent handoffs, decision research) kept for reference. They are
   not installable prompts and follow no schema.
 - **Top-level reusable prompts** (e.g. `rwx-dagger-migration.md`,
-  `roborev-pullfrog-code-review-vault-migration.md`) — durable,
+  `roborev-pullfrog-code-review-vault-migration.md`,
+  `roborev-pullfrog-adopt-pipeline.md`) — durable,
   repo-agnostic prompts you paste into an agent in another repo. Maintained here
   as references; not installed into `[prompts]` slots and not covered by the
   installer's drift check.
