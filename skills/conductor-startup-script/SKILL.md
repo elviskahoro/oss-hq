@@ -42,7 +42,7 @@ Set these in the repo's Conductor environment variables, never inline in the scr
 | lint, type check, format (trunk, ruff, pyright, pyrefly) | trunk runs inside RWX tasks, never as a local launcher |
 | one-off commands | `rwx sandbox exec -- <cmd>` |
 
-Also in this repo: `.conductor/settings.toml` calls the script with no flags; `STARTUP_BEST_EFFORT`, `STARTUP_PY_DEV_TOOLS`, `ROBOREV_AGENT`, `ROBOREV_MODEL` and the sandbox's `KILO_API_KEY` are gone.
+Also in this repo: `.conductor/settings.toml` calls the script with no flags; `STARTUP_BEST_EFFORT`, `STARTUP_PY_DEV_TOOLS`, `ROBOREV_AGENT`, `ROBOREV_MODEL` and the sandbox's `AI_GATEWAY_API_KEY` are gone.
 
 ## Entire
 

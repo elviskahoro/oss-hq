@@ -12,7 +12,7 @@ vaults `roborev` / `pullfrog` (`KILO_*` vars, `KILO_API_KEY`) and call the
 packages at 1.x. Those vaults were deleted. Move both wrappers to:
 
 - the `code-review` RWX vault (Vercel AI Gateway),
-- packages `elviskahoro/roborev 2.0.0` and `elviskahoro/pullfrog 2.0.0`, which
+- packages `elviskahoro/roborev 2.0.2` and `elviskahoro/pullfrog 2.0.1`, which
   try an ordered model list (free models first, paid
   `deepseek/deepseek-v4.1-flash-1017` last) and fall through on a failed
   preflight, error or missing verdict.
@@ -29,7 +29,7 @@ repo-specific values (`review-guidelines`, concurrency pool ids).
    Never print a token or secret value.
 2. **Find the old config.** `grep -rn "vaults\.\(roborev\|pullfrog\)\|KILO_\|GATEWAY_.*OVERRIDE" .rwx .roborev.toml AGENTS.md CLAUDE.md skills docs 2>/dev/null`.
 3. **Wrappers.** In `.rwx/roborev.yml` and `.rwx/pullfrog.yml`:
-   - bump to `elviskahoro/roborev 2.0.0` / `elviskahoro/pullfrog 2.0.0`;
+   - bump to `elviskahoro/roborev 2.0.2` / `elviskahoro/pullfrog 2.0.1`;
    - replace all `kilo-*` / override params with exactly:
      ```yaml
      gateway-models: ${{ vaults['code-review'].vars.GATEWAY_MODELS }}
@@ -82,6 +82,6 @@ adding one. Limits must be the model's real context and max output.
 | Symptom | Cause |
 |---|---|
 | `vault code-review not found` / empty secret | repo lacks a grant on `code-review` for that ref |
-| `Package ... 2.0.0 not found` | the repo's RWX org has no copy of the package |
+| `Package ... not found` | the repo's RWX org has no copy of the package |
 | `no verdict from any model` | every model failed preflight or returned no verdict; read the per-model log lines, check the gateway key and `GATEWAY_MODELS` limits |
 | pullfrog `GH_TOKEN` 403 | the GitHub app is not attached to `code-review`, or not installed on that repo |

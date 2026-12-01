@@ -9,7 +9,7 @@
 on:
   github:
     pull_request:
-      # Same-repo PRs only: a fork PR must not get the Kilo key or a run
+      # Same-repo PRs only: a fork PR must not get the gateway key or a run
       # whose prompt it controls.
       if: ${{ event.github.pull_request.pull_request.base.ref == 'main' && event.github.pull_request.pull_request.head.repo.full_name == 'elviskahoro/oss-hq' }}
       init:

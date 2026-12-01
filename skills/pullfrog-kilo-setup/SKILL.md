@@ -1,6 +1,6 @@
 ---
 name: pullfrog-kilo-setup
-description: Use when configuring Pullfrog to run on the Kilo gateway via its OpenAI-compatible provider, choosing a model, or debugging a Pullfrog run that cannot reach the model.
+description: Use when configuring Pullfrog to run on the Vercel AI Gateway (model waterfall) via its OpenAI-compatible provider, choosing a model, or debugging a Pullfrog run that cannot reach the model.
 ---
 
 # Pullfrog + Vercel AI Gateway (OpenAI-compatible endpoint, model waterfall)
