@@ -2,7 +2,7 @@
 # (see README.md). Reads GATEWAY_MODELS and AI_GATEWAY_API_KEY from the `code-review` vault.
 package:
   name: elviskahoro/roborev
-  version: 2.0.0
+  version: 2.0.1
   description: Run roborev (pi agent via the Vercel AI Gateway, trying an ordered model list) on local work against origin/main and fail unless the verdict is Review Passed.
   source_code_url: https://github.com/elviskahoro/oss-hq/tree/main/rwx-packages/roborev
   issue_tracker_url: https://github.com/elviskahoro/oss-hq/issues
@@ -38,6 +38,7 @@ tasks:
   - key: roborev
     use: [package.use, node]
     cache: false
+    timeout: 45m
     env:
       GITHUB_REPOSITORY: ${{ params.repository }}
       GH_TOKEN: ${{ params.github-token }}
@@ -119,7 +120,7 @@ tasks:
       # or on no usable verdict after 2 attempts. 1800s budget for new models.
       start=$SECONDS
       decided=""
-      while IFS='|' read -r id _ctx _max _timeout; do
+      while IFS='|' read -r id _ctx _max tmo; do
         [ -n "$id" ] || continue
         if [ $((SECONDS - start)) -ge 1800 ]; then echo "time budget spent; no more models" >&2; break; fi
         # Preflight: roborev hides the agent's stderr, so a broken gateway, key
@@ -134,9 +135,13 @@ tasks:
         sed -i "s|^model = .*|model = \"vercel/${id}\"|" .roborev.toml
         for attempt in 1 2; do
           echo "model ${id}: attempt ${attempt}"
-          roborev ci review "${args[@]}" 2>&1 | tee roborev-output.txt || true
+          # A hung model must not eat the task timeout: cap each attempt and,
+          # on a timeout (124), move straight to the next model.
+          rc=0
+          timeout "${tmo:-300}" roborev ci review "${args[@]}" 2>&1 | tee roborev-output.txt || rc=${PIPESTATUS[0]}
           if verdict_ok; then decided="$id"; break 2; fi
-          echo "model ${id}: no usable verdict on attempt ${attempt}" >&2
+          echo "model ${id}: no usable verdict on attempt ${attempt} (rc=${rc})" >&2
+          [ "$rc" = 124 ] && break
         done
       done <<< "$GATEWAY_MODELS"
       if [ -z "$decided" ]; then
