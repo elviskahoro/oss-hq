@@ -2,7 +2,7 @@
 # .rwx/pullfrog.yml, which owns the trigger, status check and concurrency pools.
 package:
   name: elviskahoro/pullfrog
-  version: 2.0.0
+  version: 2.0.1
   description: Review a pull request with Pullfrog via the Vercel AI Gateway, trying an ordered model list and fail unless the structured verdict approves it.
   source_code_url: https://github.com/elviskahoro/oss-hq/tree/main/rwx-packages/pullfrog
   issue_tracker_url: https://github.com/elviskahoro/oss-hq/issues
@@ -169,7 +169,7 @@ tasks:
         for attempt in 1 2; do
           echo "model ${id}: attempt ${attempt}"
           : > "$log"
-          timeout "${tmo:-900}" env -u NONCE npx --yes "pullfrog@$PULLFROG_VERSION" gha 2>&1 | tee -a "$log" || true
+          timeout "${tmo:-900}" env -u NONCE npx --yes "pullfrog@$PULLFROG_VERSION" gha </dev/null 2>&1 | tee -a "$log" || true
           if has_verdict; then decided="$id"; break 2; fi
           echo "model ${id}: no verdict on attempt ${attempt}" >&2
         done

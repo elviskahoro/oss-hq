@@ -2,7 +2,7 @@
 # (see README.md). Reads GATEWAY_MODELS and AI_GATEWAY_API_KEY from the `code-review` vault.
 package:
   name: elviskahoro/roborev
-  version: 2.0.1
+  version: 2.0.2
   description: Run roborev (pi agent via the Vercel AI Gateway, trying an ordered model list) on local work against origin/main and fail unless the verdict is Review Passed.
   source_code_url: https://github.com/elviskahoro/oss-hq/tree/main/rwx-packages/roborev
   issue_tracker_url: https://github.com/elviskahoro/oss-hq/issues
@@ -126,7 +126,7 @@ tasks:
         # Preflight: roborev hides the agent's stderr, so a broken gateway, key
         # or model shows up only as "No review output generated". Call pi once
         # directly; on failure show its output (never the key) and move on.
-        if ! pi --model "vercel/${id}" -p "Reply with the single word OK." >pi-preflight.txt 2>&1 || [ ! -s pi-preflight.txt ]; then
+        if ! pi --model "vercel/${id}" -p "Reply with the single word OK." </dev/null >pi-preflight.txt 2>&1 || [ ! -s pi-preflight.txt ]; then
           echo "model ${id}: preflight failed; output:" >&2
           sed "s|${AI_GATEWAY_API_KEY}|***|g" pi-preflight.txt >&2
           continue
@@ -135,10 +135,11 @@ tasks:
         sed -i "s|^model = .*|model = \"vercel/${id}\"|" .roborev.toml
         for attempt in 1 2; do
           echo "model ${id}: attempt ${attempt}"
+          # </dev/null: the tools must not drain the model list the loop reads.
           # A hung model must not eat the task timeout: cap each attempt and,
           # on a timeout (124), move straight to the next model.
           rc=0
-          timeout "${tmo:-300}" roborev ci review "${args[@]}" 2>&1 | tee roborev-output.txt || rc=${PIPESTATUS[0]}
+          timeout "${tmo:-300}" roborev ci review "${args[@]}" </dev/null 2>&1 | tee roborev-output.txt || rc=${PIPESTATUS[0]}
           if verdict_ok; then decided="$id"; break 2; fi
           echo "model ${id}: no usable verdict on attempt ${attempt} (rc=${rc})" >&2
           [ "$rc" = 124 ] && break
