@@ -13,6 +13,8 @@ Three kinds of content live here:
   repo-agnostic prompts you paste into an agent in another repo. Maintained here
   as references; not installed into `[prompts]` slots and not covered by the
   installer's drift check.
+  Others: `rwx-notification-dispatch.md` (add an RWX notification dispatch
+  definition from the oss-hq template).
 
 ## Why this exists
 
