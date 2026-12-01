@@ -9,6 +9,14 @@ Sources: the [rwx-cloud/skills](https://github.com/rwx-cloud/skills) `rwx` skill
 
 Reviewers don't want agent PRs without a green build, and agents often can't run the full suite locally. RWX lets the agent iterate against remote, parallelized CI until it passes, with no commit or push per attempt.
 
+## Linking to the RWX UI
+
+The `rwx` CLI prints no URLs for vaults. When the user asks for a link, build it from the org name in `rwx whoami`; never guess a path or send them to `cloud.rwx.com/vaults`.
+
+- Vault list: `https://cloud.rwx.com/<org>/vaults` (e.g. `https://cloud.rwx.com/elviskahoro/vaults`). Name the vault to open from the list; the per-vault URL is unconfirmed, so don't invent one.
+- Vault IDs come from `rwx vaults show <name>`.
+- UI-only steps (attaching a GitHub app to a vault) happen there.
+
 ## Authentication
 
 The CLI reads a token from, in order: `--access-token`, `$RWX_ACCESS_TOKEN`, then `~/.config/rwx/accesstoken` (what `rwx login` writes). Check which one is active, and who it is:
