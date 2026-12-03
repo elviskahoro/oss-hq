@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Update a consumer repo's skills via `npx skills` and open a PR when the lock changes.
-# Usage: SKILLS_SYNC_TOKEN=... skills-sync.sh <owner/repo> [--dry-run]
+# Usage: SKILLS_SYNC_TOKEN_<OWNER>=... skills-sync.sh <owner/repo> [--dry-run]
 # Needs a token with contents + pull-requests write on the consumer repo and read on the skill sources.
 set -euo pipefail
 repo=${1:?usage: skills-sync.sh owner/repo [--dry-run]}
 dry=${2:-}
 branch=agent/skills-sync
-export GITHUB_TOKEN=${SKILLS_SYNC_TOKEN:?SKILLS_SYNC_TOKEN not set} GH_TOKEN=$SKILLS_SYNC_TOKEN
+# One GitHub App per owner; pick its token by the repo owner (e.g. SKILLS_SYNC_TOKEN_SANHEDRINTECH).
+owner_var=SKILLS_SYNC_TOKEN_$(printf '%s' "${repo%%/*}" | tr '[:lower:]-' '[:upper:]_')
+export GITHUB_TOKEN=${!owner_var:?$owner_var not set} GH_TOKEN=${!owner_var}
 export DISABLE_TELEMETRY=1 DO_NOT_TRACK=1 CI=1
 work=$(mktemp -d)
 git clone -q "https://x-access-token:${GITHUB_TOKEN}@github.com/${repo}.git" "$work"
