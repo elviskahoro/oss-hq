@@ -11,6 +11,8 @@ owner_var=SKILLS_SYNC_TOKEN_$(printf '%s' "${repo%%/*}" | tr '[:lower:]-' '[:upp
 export GITHUB_TOKEN=${!owner_var:?$owner_var not set} GH_TOKEN=${!owner_var}
 export DISABLE_TELEMETRY=1 DO_NOT_TRACK=1 CI=1
 work=$(mktemp -d)
+# Skip LFS smudge: some consumer repos exceed their LFS budget and the sync never needs LFS blobs.
+export GIT_LFS_SKIP_SMUDGE=1
 git clone -q "https://x-access-token:${GITHUB_TOKEN}@github.com/${repo}.git" "$work"
 cd "$work"
 git checkout -q -B "$branch"
