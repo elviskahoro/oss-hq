@@ -41,7 +41,7 @@ https://github.com/elviskahoro/oss-hq/blob/main/AGENT-LABELS.md
 | `status::blocked` | Waiting on another issue. Body or comment must say `blocked by #N`. |
 | `status::deferred` | Parked on purpose. Revisit date goes in a comment. |
 | `needs-human` | A person must decide. Agents must not pick these up on their own; when dispatched onto one at the user's direction, ask the user for the decision before proceeding. |
-| `status::blocked-external` | Waiting on something outside the repo (another repo, upstream, a vendor). Say what in a comment. |
+| `status::blocked-external` | Waiting on something outside the repo (another repo, upstream, a vendor). Say what in a comment. For a GitHub issue or PR, also put `Upstream: <url>` on its own line in the body so [oss-hq tracks it](AGENTS.md#tracking-upstream-issues). |
 | `gas-city` | Routed to Gas City; Conductor dispatch skips it. |
 | `stale-claim` | Claim has no recent heartbeat; reclaimable. |
 
