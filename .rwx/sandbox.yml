@@ -27,7 +27,7 @@ tasks:
   - key: sandbox
     use: [code, node]
     env:
-      SKILLS_SYNC_TOKEN: ${{ vaults['code-review'].secrets.SKILLS_SYNC_TOKEN }}
+      SKILLS_SYNC_TOKEN: ${{ vaults.skills-sync.github-apps.rwx-elviskahoro-skills-sync.token }}
       DISABLE_TELEMETRY: "1"
       CI: "1"
     run: rwx-sandbox
