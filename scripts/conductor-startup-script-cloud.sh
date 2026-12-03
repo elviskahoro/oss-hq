@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2312  # $(...) in assignments and rows: stage failures surface through the stages' own || returns and the summary, not by killing the script mid-row
 # The single Conductor workspace startup script: the sandbox CLIs agents
-# call directly (rwx + auth, infisical, resend, railway, entire, uv) plus Python 3.13.
+# call directly (rwx + auth, infisical, resend, railway, hookdeck, wrangler, entire, uv) plus Python 3.13.
 # Code-dev tooling (roborev, pytest, reflex, ruff, pyright, pyrefly, trunk)
 # is NOT installed here; it runs as RWX tasks (issue #185, see
 # skills/conductor-startup-script).
@@ -19,7 +19,7 @@
 #      the locked project references gtm-sdk/cli; no consumer path is assumed.
 #
 # Also: gtm-linear/gtm-attio (uv pip) after uv.
-# Stages: rwx (pinned, checksum-verified) -> infisical -> resend -> railway -> entire
+# Stages: rwx (pinned, checksum-verified) -> infisical -> resend -> railway -> hookdeck -> wrangler (npm) -> entire
 # (with git-remote-entire, which git needs on PATH for entire:// remotes) ->
 # python3.13 installed ALONGSIDE 3.9 via dnf on AL2023 (SKIP elsewhere) ->
 # uv (pinned, checksum-verified) -> oz (pinned oz-stable .deb, unpacked without
@@ -27,7 +27,7 @@
 # recovery -> rwx auth (token validated BEFORE it is persisted, so a bad token
 # never overwrites a good one).
 #
-# Pins: RWX_PIN/INFISICAL_PIN/RESEND_PIN/RAILWAY_PIN/ENTIRE_PIN/OZ_PIN/UV_PIN and every sha256
+# Pins: RWX_PIN/INFISICAL_PIN/RESEND_PIN/RAILWAY_PIN/HOOKDECK_PIN/WRANGLER_PIN/ENTIRE_PIN/OZ_PIN/UV_PIN and every sha256
 # are the single in-repo home of those constants; scripts/validate-pins.sh
 # checks them (uv is also cross-checked against envs/prebuilt and
 # envs/floxhub-provision). Bump: new pin + sha256s from the release's
@@ -567,6 +567,101 @@ railway_install() {
   record PASS railway "v${RAILWAY_PIN} (${path})"
 }
 
+# --- hookdeck ---------------------------------------------------------------
+# Pinned release binary, fail-closed sha256 from the GitHub release asset
+# digests. Reuse-if-present; never shadows a host install. Bump runbook: new
+# pin + sha256s from `gh release view v<pin> -R hookdeck/hookdeck-cli --json assets`.
+HOOKDECK_PIN="3.2.0"
+
+hookdeck_install() {
+  if command -v hookdeck >/dev/null 2>&1; then
+    record PASS hookdeck "reused $(command -v hookdeck) ($(hookdeck version 2>&1 | head -1 || true))"
+    return 0
+  fi
+  local target sha256
+  case "$(uname -s)-$(uname -m)" in
+  Linux-x86_64)
+    target="linux_amd64"
+    sha256="97baef0b4446e9ef8ba7a8b179f681425656e5059c2b5a86ed067ffdb5f6be78"
+    ;;
+  Linux-aarch64)
+    target="linux_arm64"
+    sha256="ce31d4b580fdcb9804041309efc88c1ca94541a642d8e9c3599dee09355f81f2"
+    ;;
+  Darwin-arm64)
+    target="darwin_arm64"
+    sha256="0cc4e06cd163b3dd61f2de71ba3706c0befccc9006de7207620fcb6c11c01210"
+    ;;
+  Darwin-x86_64)
+    target="darwin_amd64"
+    sha256="421cc248673c5c5e176be10f545b881ddce91bc8e426f95c2c6e1e314a460309"
+    ;;
+  *)
+    log "error: no pinned hookdeck asset for $(uname -s)-$(uname -m)"
+    return 1
+    ;;
+  esac
+  local asset="hookdeck_${HOOKDECK_PIN}_${target}.tar.gz"
+  local dir="${WORK}/hookdeck"
+  mkdir -p "${dir}"
+  if ! curl -fsSLo "${dir}/${asset}" "https://github.com/hookdeck/hookdeck-cli/releases/download/v${HOOKDECK_PIN}/${asset}"; then
+    return 1
+  fi
+  if ! checksum_verify "${sha256}" "${dir}/${asset}"; then
+    return 1
+  fi
+  if ! tar -xzf "${dir}/${asset}" -C "${dir}" hookdeck || [[ ! -x "${dir}/hookdeck" ]]; then
+    log "error: hookdeck tarball did not yield an executable ./hookdeck"
+    return 1
+  fi
+  local path
+  path="$(install_bin "${dir}/hookdeck" hookdeck || true)"
+  if [[ -z "${path}" ]]; then
+    log "error: could not place the hookdeck binary in a bin directory"
+    return 1
+  fi
+  note_placement "${path}"
+  hash -r 2>/dev/null || true
+  if ! command -v hookdeck >/dev/null 2>&1; then
+    log "error: hookdeck installed at ${path} but not on PATH"
+    return 1
+  fi
+  record PASS hookdeck "v${HOOKDECK_PIN} (${path})"
+}
+
+# --- wrangler (Cloudflare CLI) ----------------------------------------------
+# Exact-version npm install (npm checks the registry integrity hash). Needs an
+# existing Node >= 22.12 and npm; without them the stage WARNs, since this
+# script does not provision Node. Bump runbook: `npm view wrangler version`.
+WRANGLER_PIN="4.170.0"
+
+wrangler_install() {
+  if command -v wrangler >/dev/null 2>&1; then
+    record PASS wrangler "reused $(command -v wrangler) ($(wrangler --version 2>&1 | head -1 || true))"
+    return 0
+  fi
+  if ! command -v npm >/dev/null 2>&1 || ! node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)' 2>/dev/null; then
+    record WARN wrangler "not installed: needs npm and Node >= 22.12"
+    return 0
+  fi
+  local sudo_cmd prefix="/usr/local"
+  if ! sudo_cmd="$(priv_cmd)"; then
+    sudo_cmd=""
+    prefix="${HOME}/.local"
+  fi
+  if ! ${sudo_cmd} env "PATH=${PATH}" npm install --global --prefix "${prefix}" "wrangler@${WRANGLER_PIN}"; then
+    log "error: npm install wrangler@${WRANGLER_PIN} failed"
+    return 1
+  fi
+  note_placement "${prefix}/bin/wrangler"
+  hash -r 2>/dev/null || true
+  if ! wrangler --version >/dev/null 2>&1; then
+    log "error: installed wrangler failed its version check"
+    return 1
+  fi
+  record PASS wrangler "v${WRANGLER_PIN} (${prefix}/bin/wrangler)"
+}
+
 # --- oz (Warp's agent CLI) ----------------------------------------------------
 # Pinned oz-stable .deb from releases.warp.dev (the versioned pool behind
 # Warp's apt repo; its Packages index publishes the sha256s below), fail-closed
@@ -1047,6 +1142,8 @@ if rwx_install; then :; else record FAIL rwx "provisioning failed — see messag
 if infisical_install; then :; else record FAIL infisical "provisioning failed — see messages above"; FAILED=1; fi
 if resend_install; then :; else record FAIL resend "provisioning failed — see messages above"; FAILED=1; fi
 if railway_install; then :; else record FAIL railway "provisioning failed — see messages above"; FAILED=1; fi
+if hookdeck_install; then :; else record FAIL hookdeck "provisioning failed — see messages above"; FAILED=1; fi
+if wrangler_install; then :; else record FAIL wrangler "provisioning failed — see messages above"; FAILED=1; fi
 # entire: operator-driven `entire enable` is never run here (a per-repo decision).
 if entire_install; then :; else record FAIL entire "provisioning failed — see messages above"; FAILED=1; fi
 if python313_stage; then :; else record FAIL python3.13 "provisioning failed — see messages above"; FAILED=1; fi

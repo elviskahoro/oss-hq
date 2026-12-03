@@ -137,6 +137,22 @@ else
   fail "railway sha256" "expected >=3 valid platform hashes, got ${RAILWAY_N} (bad=${RAILWAY_BAD})"
 fi
 
+# 6d. HOOKDECK_PIN + its per-platform sha256s, and WRANGLER_PIN (npm, no hashes).
+for name in HOOKDECK_PIN WRANGLER_PIN; do
+  value="$(sed -n "s/^${name}=\"\([^\"]*\)\".*/\1/p" "${STARTUP}")"
+  if [[ "${value}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    pass "${name}" "exact pin ${value}"
+  else
+    fail "${name}" "missing or not an exact x.y.z pin: ${value:-<missing>}"
+  fi
+done
+HOOKDECK_N="$(awk '/^hookdeck_install\(\)/,/^}$/' "${STARTUP}" | grep -cE '^ *sha256="[0-9a-f]{64}"' || true)"
+if [[ "${HOOKDECK_N}" == 4 ]]; then
+  pass "hookdeck sha256" "4 platform hashes, all 64-char hex"
+else
+  fail "hookdeck sha256" "expected 4 valid platform hashes, got ${HOOKDECK_N}"
+fi
+
 # 6c. OZ_PIN + the per-arch sha256s in oz_install(): the pin is the exact
 # oz-stable package version (dotted, ending in .stable.NN) and both Linux
 # hashes must be 64-char hex.

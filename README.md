@@ -120,7 +120,8 @@ stale copy before an agent follows it.
 ### Code-dev tooling runs on RWX
 
 The startup script provisions only the sandbox CLIs (rwx, infisical, resend,
-railway, entire, uv, Python 3.13). Code-dev tooling such as pytest and roborev runs
+railway, hookdeck, wrangler,
+entire, uv, Python 3.13). Code-dev tooling such as pytest and roborev runs
 through RWX tasks instead of being installed in workspaces. Adding the setup
 to a project that doesn't need them should cost nothing.
 
