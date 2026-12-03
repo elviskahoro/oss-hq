@@ -19,6 +19,10 @@ base:
   image: ubuntu:24.04
   config: rwx/base 1.2.0
 
+# Only main-unlocked runs write the tool cache; other runs restore it read-only.
+tool-cache:
+  vault: oss-hq-main
+
 tasks:
   - key: code
     call: git/clone 2.4.1
@@ -39,6 +43,7 @@ tasks:
 
   - key: dispatch-issues
     use: [code, uv, dagger-cli]
+    tool-cache: dispatch-issues-dispatch-issues
     docker: true
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_ISSUES_TOKEN }}

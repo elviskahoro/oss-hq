@@ -280,6 +280,10 @@ tasks:
 
 The article gives no config snippets. For `.rwx/` run definitions use `rwx docs pull` (above), and confirm flags with `rwx --help` and `rwx run --help`.
 
+## Tool caches
+
+Docs: `rwx docs pull /tool-caches`. A top-level `tool-cache: {vault: <repo>-main}` plus `tool-cache: <file>-<task>` on a task restores the previous run's filesystem on a content-cache miss (uv/npm/go caches, trunk, bazel). Names are unique per vault. Use a **locked** vault permitted only for `main` so PR runs read but never write. Caches expire after 48h; evict with `rwx vaults tool-caches evict`. Vault audit (2026-12): in use in gtm-sdk, cmu-database-group-lectures, reflex-ag-grid, xy, zotero, tui, and here (`oss-hq-main`: test-prompts, dispatch-issues). Locked vaults not yet used for caches: buridan-ui(-trunk), sdk-python-attio(-trunk), sdk-python-linear(-trunk), hermes-main, native. tui-goldens uses unlocked `default`; move it to a locked vault.
+
 ## Failed-cron Slack notification
 
 `.rwx/check-closed-issues.yml` runs on a cron; failures are surfaced through an RWX **Run result** notification, not by polling.
