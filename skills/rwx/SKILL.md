@@ -1,6 +1,6 @@
 ---
 name: rwx
-description: Use when working with RWX: creating or modifying a `.rwx/` run definition, validating a change against remote CI with the RWX CLI (rwx run --wait, rwx results, rwx logs, rwx artifacts) so a pull request has a passing build before review, checking why CI is red or what is failing on a branch, or running tests in an RWX sandbox, or authenticating the RWX CLI (access tokens, `rwx whoami`, which workspace a token belongs to).
+description: "Use when working with RWX: creating or modifying a `.rwx/` run definition, validating a change against remote CI with the RWX CLI (rwx run --wait, rwx results, rwx logs, rwx artifacts) so a pull request has a passing build before review, checking why CI is red or what is failing on a branch, or running tests in an RWX sandbox, or authenticating the RWX CLI (access tokens, `rwx whoami`, which workspace a token belongs to)."
 ---
 
 # RWX: pull requests from agents with passing builds

@@ -1,6 +1,6 @@
 ---
 name: paper-compute-sandbox
-description: Use when capturing Claude Code sessions to Paper Compute from a Conductor cloud sandbox (paperctl/paperd install, headless login, routing claude through the 127.0.0.1:51539 proxy), or when `paperctl status` says "not logged in" or "blocked: no active org".
+description: "Use when capturing Claude Code sessions to Paper Compute from a Conductor cloud sandbox (paperctl/paperd install, headless login, routing claude through the 127.0.0.1:51539 proxy), or when `paperctl status` says \"not logged in\" or \"blocked: no active org\"."
 ---
 
 # Paper Compute session capture in a cloud sandbox

@@ -1,6 +1,6 @@
 ---
 name: migrate-from-gha
-description: Migrate a GitHub Actions workflow to RWX. Translates triggers, jobs, steps into an optimized RWX config with DAG parallelism, content-based caching, and RWX packages. TRIGGER when: the user asks to migrate, convert, or translate a GitHub Actions workflow to RWX.
+description: "Migrate a GitHub Actions workflow to RWX. Translates triggers, jobs, steps into an optimized RWX config with DAG parallelism, content-based caching, and RWX packages. TRIGGER when: the user asks to migrate, convert, or translate a GitHub Actions workflow to RWX."
 ---
 
 Source: adapted from [rwx-cloud/skills](https://github.com/rwx-cloud/skills) (MIT, v0.1.6).
