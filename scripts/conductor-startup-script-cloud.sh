@@ -64,6 +64,11 @@ echo "=== setup started $(date -u +%FT%TZ) ==="
 # the rest of setup (later shells normally have it via the profile).
 export PATH="${HOME}/.local/bin:${PATH}"
 
+# Leave Git LFS files as pointers so an exhausted LFS budget cannot fail git
+# operations during setup. Process-scoped: it does not affect the initial
+# workspace clone or later shells. Fetch real files with `git lfs pull`.
+export GIT_LFS_SKIP_SMUDGE=1
+
 LOCAL_BIN="/usr/local/bin"
 RESULTS=""
 FAILED=0
