@@ -41,7 +41,9 @@ git push -q -f origin "$branch"
 body=$(printf 'No issue: automated skills sync\n\nLockfile diff:\n\n```diff\n%s\n```\n' "$(git diff HEAD~1 -- skills-lock.json | head -200)")
 api="https://api.github.com/repos/${repo}/pulls"
 auth=(-H "Authorization: Bearer ${GITHUB_TOKEN}" -H "Accept: application/vnd.github+json")
-if curl -fsS "${auth[@]}" "$api?head=${repo%%/*}:${branch}&state=open" | grep -q '"number"'; then
+# Capture first: `curl | grep -q` exits early, curl fails with 23 under pipefail, and a duplicate PR POST then 422s.
+open_prs=$(curl -fsS "${auth[@]}" "$api?head=${repo%%/*}:${branch}&state=open")
+if grep -q '"number"' <<<"$open_prs"; then
   echo "PR already open; branch updated."
 else
   base=$(curl -fsS "${auth[@]}" "https://api.github.com/repos/${repo}" | python3 -c 'import json,sys;print(json.load(sys.stdin)["default_branch"])')
