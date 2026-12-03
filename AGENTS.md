@@ -15,6 +15,16 @@ After a change is verified (tests, `rwx run` for CI or lint config, render check
 
 Agents run CI on [RWX](https://www.rwx.com) before opening a PR. Full detail: [`skills/rwx/SKILL.md`](skills/rwx/SKILL.md).
 
+### Use the sandbox whenever possible
+
+**Default to the RWX sandbox for running anything:** tests, scripts, builds, linters, one-off checks, and trying uncommitted changes. Run `rwx sandbox exec -- <cmd>` (config: [`.rwx/sandbox.yml`](.rwx/sandbox.yml)) instead of running locally or writing a throwaway `rwx run` definition.
+
+- Use `rwx run .rwx/<file>.yml` for full CI pipelines and roborev.
+- Run locally only what the sandbox cannot do, such as work that needs local credentials or host state.
+- `exec` runs a program, not a shell line: wrap pipelines in `bash -c '...'`.
+- Local edits sync to the sandbox, and sandbox changes sync back. Check `git status` afterwards.
+- Stop only your own sandbox, by ID: `rwx sandbox stop --id <id>`. A bare `stop` can stop another session's sandbox.
+
 ### Authentication
 
 - Check first: `rwx whoami`. The CLI reads `--access-token`, then `$RWX_ACCESS_TOKEN`, then `~/.config/rwx/accesstoken`. The cloud startup script validates `RWX_ACCESS_TOKEN` and writes that file ([`conductor-startup-script`](skills/conductor-startup-script/SKILL.md)).
