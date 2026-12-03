@@ -24,3 +24,7 @@ Reference implementation: elviskahoro/gtm-sdk `.rwx/pullfrog.yml` and `.rwx/robo
 | Empty `AI_GATEWAY_API_KEY` on PR runs | the repo has no grant on the `code-review` vault for `main`, `refs/pull/**`, `refs/heads/**` |
 | "agent did not call set_output" | model too weak or limits wrong; check `GATEWAY_MODELS` limits; the next model in the list is tried automatically |
 | `GH_TOKEN` 403 on a private repo | vault GitHub App not installed there; use RWX `github.token` |
+
+## Do not wait on Pullfrog
+
+Always fix every other failing CI/CD check first. Never wait on Pullfrog: its result is reset on every push, so waiting on it is wasted. Fix the other failures, push, and let Pullfrog re-run against the final state.

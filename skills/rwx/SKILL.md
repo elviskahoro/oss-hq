@@ -82,6 +82,8 @@ Tests run here, not locally: Conductor sandboxes have no pytest, so `python3 -m 
 
 To see what is failing on the current or a given branch, start with `rwx results -h`, then `rwx logs` for the failing task.
 
+Always fix every other failing CI/CD check first. Never wait on Pullfrog: its result is reset on every push, so waiting on it is wasted. Fix the other failures, push, and let Pullfrog re-run against the final state.
+
 ## Migrating from GitHub Actions
 
 Use the [`migrate-from-gha`](../migrate-from-gha/SKILL.md) skill, then [`review-gha-migration`](../review-gha-migration/SKILL.md).

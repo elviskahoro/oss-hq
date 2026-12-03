@@ -37,6 +37,10 @@ Agents run CI on [RWX](https://www.rwx.com) before opening a PR. Full detail: [`
 
 [`.rwx/roborev.yml`](.rwx/roborev.yml) is dispatch-only (`on: cli`; no PR check, comment or status) and reads secret `AI_GATEWAY_API_KEY` and var `GATEWAY_MODELS` from the `code-review` RWX vault (Vercel AI Gateway; `GATEWAY_MODELS` is an ordered waterfall, one `id|context|max-output|timeout-seconds` per line, free models first and paid `deepseek/deepseek-v4.1-flash-1017` last; a model that fails preflight or returns no verdict falls through to the next; reorder by editing the var). Pullfrog uses the same vault. The only way to run roborev: `rwx run .rwx/roborev.yml --wait`. The logic lives in the private RWX packages `elviskahoro/roborev` and `elviskahoro/pullfrog` (sources in [`rwx-packages/`](rwx-packages/), published with `rwx package build --publish` from each directory after a version bump); a repo's `.rwx/roborev.yml` and `.rwx/pullfrog.yml` are thin wrappers that pass the repo name and the vault values. Other repos adopt them by copying the two wrappers (packages are org-scoped, so repos outside the elviskahoro RWX org need their own publish). See [`skills/roborev-rwx/SKILL.md`](skills/roborev-rwx/SKILL.md).
 
+### Failing checks and Pullfrog
+
+Always fix every other failing CI/CD check first. Never wait on Pullfrog: its result is reset on every push, so waiting on it is wasted. Fix the other failures, push, and let Pullfrog re-run against the final state.
+
 ### No-attribution check
 
 [`.rwx/check-no-attribution.yml`](.rwx/check-no-attribution.yml) runs on PRs (and `rwx run`) and fails if the PR body or any commit has an AI attribution line (`🤖 Generated with Claude Code`, `Co-Authored-By: Claude`). Logic: [`scripts/check-no-attribution.sh`](scripts/check-no-attribution.sh).
