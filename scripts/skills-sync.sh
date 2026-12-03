@@ -13,6 +13,8 @@ git clone -q "https://x-access-token:${GITHUB_TOKEN}@github.com/${repo}.git" "$w
 cd "$work"
 git checkout -q -B "$branch"
 # --discover is omitted on purpose: it installs every skill in each source.
+# Agent detection reads $HOME; without these dirs the CLI writes to a stray ./agent/skills.
+mkdir -p "$HOME/.claude" "$HOME/.codex"
 rc=0
 npx -y skills update -p -y --prune || rc=$?  # partial failures still sync what worked
 if git diff --quiet && [ -z "$(git status --porcelain)" ]; then
