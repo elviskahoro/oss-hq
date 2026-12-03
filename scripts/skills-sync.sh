@@ -13,16 +13,26 @@ git clone -q "https://x-access-token:${GITHUB_TOKEN}@github.com/${repo}.git" "$w
 cd "$work"
 git checkout -q -B "$branch"
 # --discover is omitted on purpose: it installs every skill in each source.
-npx -y skills update -p -y --prune
+rc=0
+npx -y skills update -p -y --prune || rc=$?  # partial failures still sync what worked
 if git diff --quiet && [ -z "$(git status --porcelain)" ]; then
   echo "No skill changes for $repo."
-  exit 0
+  exit "$rc"
 fi
 git status --short
 git --no-pager diff --stat
 [ "$dry" = "--dry-run" ] && { echo "dry run: not pushing"; exit 0; }
 git add -A
-git -c user.name="skills-sync" -c user.email="skills-sync@users.noreply.github.com" commit -q -a "chore(skills): update skills via npx skills" -m "No issue: automated skills sync"
+git -c user.name="skills-sync" -c user.email="skills-sync@users.noreply.github.com" commit -q -m "chore(skills): update skills via npx skills" -m "No issue: automated skills sync"
 git push -q -f origin "$branch"
 body=$(printf 'No issue: automated skills sync\n\nLockfile diff:\n\n```diff\n%s\n```\n' "$(git diff HEAD~1 -- skills-lock.json | head -200)")
-gh pr view "$branch" --repo "$repo" >/dev/null 2>&1 || gh pr create --repo "$repo" --head "$branch" --title "chore(skills): update skills" --body "$body"
+api="https://api.github.com/repos/${repo}/pulls"
+auth=(-H "Authorization: Bearer ${GITHUB_TOKEN}" -H "Accept: application/vnd.github+json")
+if curl -fsS "${auth[@]}" "$api?head=${repo%%/*}:${branch}&state=open" | grep -q '"number"'; then
+  echo "PR already open; branch updated."
+else
+  base=$(curl -fsS "${auth[@]}" "https://api.github.com/repos/${repo}" | python3 -c 'import json,sys;print(json.load(sys.stdin)["default_branch"])')
+  python3 -c 'import json,sys;print(json.dumps({"title":"chore(skills): update skills","head":sys.argv[1],"base":sys.argv[2],"body":sys.argv[3]}))' "$branch" "$base" "$body" |
+    curl -fsS "${auth[@]}" -X POST "$api" -d @- | python3 -c 'import json,sys;print(json.load(sys.stdin)["html_url"])'
+fi
+[ "$rc" -eq 0 ] || { echo "WARN: some skills failed to update (exit $rc)"; exit "$rc"; }
