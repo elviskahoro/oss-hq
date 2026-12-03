@@ -1,0 +1,33 @@
+# Update a repo's skills with `npx skills update` and open a PR when skills-lock.json changes.
+# Nothing is opened when upstream has not changed. Secret SKILLS_SYNC_TOKEN (see scripts/skills-sync.sh).
+# On demand: rwx run .rwx/skills-sync.yml --wait --init repo=elviskahoro/gtm-sdk
+on:
+  cron:
+    - key: skills-sync-gtm-sdk
+      schedule: '0 15 * * 1' # Mondays 15:00 UTC
+      init:
+        repo: elviskahoro/gtm-sdk
+        commit-sha: ${{ event.git.sha }}
+  cli:
+    init:
+      repo: ""
+      commit-sha: ${{ event.git.sha }}
+
+base:
+  image: ubuntu:24.04
+  config: rwx/base 1.2.0
+
+tasks:
+  - key: code
+    call: git/clone 2.4.1
+    with:
+      repository: https://github.com/elviskahoro/oss-hq.git
+      ref: ${{ init.commit-sha }}
+
+  - key: sync
+    use: code
+    env:
+      SKILLS_SYNC_TOKEN: ${{ secrets.SKILLS_SYNC_TOKEN }}
+    run: |
+      command -v node >/dev/null || { apt-get update -qq && apt-get install -y -qq nodejs npm git curl gh; }
+      scripts/skills-sync.sh "${{ init.repo }}"
