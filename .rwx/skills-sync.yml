@@ -1,5 +1,5 @@
 # Update a repo's skills with `npx skills update` and open a PR when skills-lock.json changes.
-# Nothing is opened when upstream has not changed. GitHub App tokens per owner (skills-sync vault, apps rwx-<owner>-skills-sync) (see scripts/skills-sync.sh).
+# Nothing is opened when upstream has not changed. GitHub App token (skills-sync vault, app rwx-elviskahoro-skills-sync). SanhedrinTech repos run in the SanhedrinTech RWX org with its own vault (see scripts/skills-sync.sh).
 # On demand: rwx run .rwx/skills-sync.yml --wait --init repo=elviskahoro/gtm-sdk
 on:
   cron:
@@ -7,11 +7,6 @@ on:
       schedule: '0 15 * * 1' # Mondays 15:00 UTC
       init:
         repo: elviskahoro/gtm-sdk
-        commit-sha: ${{ event.git.sha }}
-    - key: skills-sync-ai
-      schedule: '30 15 * * 1' # Mondays 15:30 UTC
-      init:
-        repo: SanhedrinTech/ai
         commit-sha: ${{ event.git.sha }}
   cli:
     init:
@@ -33,7 +28,6 @@ tasks:
     use: code
     env:
       SKILLS_SYNC_TOKEN_ELVISKAHORO: ${{ vaults.skills-sync.github-apps.rwx-elviskahoro-skills-sync.token }}
-      SKILLS_SYNC_TOKEN_SANHEDRINTECH: ${{ vaults.skills-sync.github-apps.rwx-sanhedrintech-skills-sync.token }}
     run: |
       curl -fsSL https://nodejs.org/dist/v22.12.0/node-v22.12.0-linux-x64.tar.xz | tar -xJ -C /tmp
       export PATH=/tmp/node-v22.12.0-linux-x64/bin:$PATH
