@@ -16,9 +16,17 @@ git checkout -q -B "$branch"
 # Agent detection reads $HOME; without these dirs the CLI writes to a stray ./agent/skills.
 mkdir -p "$HOME/.claude" "$HOME/.codex"
 rc=0
-# Partial failures still sync what worked. On RWX, `update` fails its git clones for
-# neondatabase/agent-skills and rwx-cloud/skills (cause unknown; `add` clones work, retries and
-# concurrency=1 do not help), so some entries are never refreshed there.
+# `update` clones lock sources with the bare "owner/repo" string when an entry has no sourceUrl;
+# git cannot resolve that without gh or a credential helper ("repository does not exist").
+# Give every github entry an explicit https sourceUrl first (root cause of oss-hq#249).
+python3 -I - <<'PY'
+import json
+d = json.load(open("skills-lock.json"))
+for e in d.get("skills", {}).values():
+    if e.get("sourceType") == "github" and not e.get("sourceUrl"):
+        e["sourceUrl"] = f"https://github.com/{e['source']}.git"
+open("skills-lock.json", "w").write(json.dumps(d, indent=2) + "\n")
+PY
 npx -y skills update -p -y --prune || rc=$?
 if git diff --quiet && [ -z "$(git status --porcelain)" ]; then
   echo "No skill changes for $repo."
