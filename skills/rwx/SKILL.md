@@ -116,6 +116,10 @@ rwx run .rwx/ci.yml --wait        # outer loop: full CI
 
 `.rwx/sandbox.yml` in the article's example (`rwx-cloud/sandbox-example`): `on.cli.init.commit-sha` set from `${{ event.git.sha }}`; base `ubuntu:24.04` with `rwx/base` 1.0.3; a `code` task calling `git/clone` (`preserve-git-dir: true`, `repository`, `ref: ${{ init.commit-sha }}`, `github-token: ${{ github.token }}`); and a `sandbox` task that uses `code` and runs `rwx-sandbox`. Customize it for your project, and make sure repo access is configured.
 
+This repo's `.rwx/sandbox.yml` is already set up: it clones oss-hq, installs Node 22 into `$HOME/node` (cached, PATH exported through `$RWX_ENV/PATH`) and injects `SKILLS_SYNC_TOKEN` from the `code-review` vault, so `npx skills` and `scripts/skills-sync.sh` run with no setup. Measured: first start ~10s, then ~1s per `exec`.
+
+Gotchas learned: `rwx sandbox exec -- <cmd>` runs a program, not a shell line, so wrap pipelines in `bash -c '...'`; edits sync up and down automatically, so test uncommitted script changes with `rwx sandbox exec -- bash -c 'scripts/skills-sync.sh owner/repo --dry-run'`; use `rwx sandbox exec --reset` after changing `sandbox.yml`. Use it instead of one-off `rwx run` debug definitions (each of those costs a full container start and a log download).
+
 Agent workflow: iterate with `rwx sandbox exec -- <targeted tests>`, then run only roborev (`rwx run .rwx/roborev.yml --wait`) before pushing; full CI runs on the PR and is watched after the push (`gh pr checks <n> --watch`). Installing the [RWX skill](https://www.rwx.com/docs/ai) teaches agents to do this, or instruct it explicitly. The "seconds to start" claim is the vendor's own, and sync timing is worth testing in your workflow.
 
 ## Pulling full logs
