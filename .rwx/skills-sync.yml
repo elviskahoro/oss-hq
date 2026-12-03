@@ -8,6 +8,11 @@ on:
       init:
         repo: elviskahoro/gtm-sdk
         commit-sha: ${{ event.git.sha }}
+    - key: skills-sync-ai
+      schedule: '30 15 * * 1' # Mondays 15:30 UTC
+      init:
+        repo: SanhedrinTech/ai
+        commit-sha: ${{ event.git.sha }}
   cli:
     init:
       repo: ""
