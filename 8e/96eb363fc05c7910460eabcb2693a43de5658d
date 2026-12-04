@@ -1,0 +1,19 @@
+README.md
+  s_fb028791d4189c::t_a60bb0ea9bfa11 178
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8e96eb363fc05c7910460eabcb2693a43de5658d",
+  "prompts": {},
+  "sessions": {
+    "s_fb028791d4189c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5e476928-b76a-4213-ad1a-26fd8d561e2a",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}
