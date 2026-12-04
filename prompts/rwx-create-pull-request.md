@@ -29,6 +29,8 @@ Sources:
 
 The token must come from a **private GitHub App** stored in an RWX vault, with repository permissions Contents (read and write) and Pull requests (read and write), installed on the target repo. Reference it as `${{ vaults.<vault>.github-apps.<app-slug>.token }}`. The default RWX GitHub App cannot create pull requests.
 
+In the `elviskahoro` RWX organization, use the generic vault `rwx-pr-opener` and app `rwx-pr-opener-elviskahoro`. The vault is locked: add the target repo's `main` to its repository permissions and install the app on that repo. Both need the user's approval.
+
 Creating, permitting or installing an app is a human step. If no suitable app exists, stop and ask. Never substitute a personal access token or print a token.
 
 ## Steps
