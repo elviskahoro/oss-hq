@@ -31,7 +31,7 @@ tasks:
     use: code
     cache: false
     env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_ISSUES_TOKEN }}
+      GITHUB_TOKEN: ${{ vaults.oss-hq-main.github-apps.rwx-automation-elviskahoro.token }}
     run: |
       since="${{ init.since }}"
       # Window = the 24h before the scheduled time (cron is daily, so windows tile).
