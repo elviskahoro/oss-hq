@@ -17,6 +17,8 @@ Three kinds of content live here:
   installer's drift check.
   Others: `rwx-notification-dispatch.md` (add an RWX notification dispatch
   definition from the oss-hq template).
+  `rwx-create-pull-request.md` (open pull requests from an RWX run; sample
+  `.rwx/update-rwx-packages.yml`).
 
 ## Why this exists
 
