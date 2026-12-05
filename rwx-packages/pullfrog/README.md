@@ -6,4 +6,4 @@ The caller passes the `code-review` vault values as parameters (`gateway-models`
 
 The caller owns the trigger, the `pullfrog-approval` status check, the same-repo `if:` and the concurrency pools. See `.rwx/pullfrog.yml`.
 
-Parameters: `repository`, `pr` and `review-guidelines`.
+Parameters: `repository`, `pr`, `pullfrog-ref` (fork ref built and run instead of npm) and `review-guidelines`.
