@@ -75,8 +75,7 @@ first and copy their shape.
    `id|context|max-output|timeout-seconds` per line; copy the context,
    max-output and timeout values from the oss-hq var for these, in order:
    1. `nvidia/nemotron-3.5-lightning-free` (free, about 50s)
-   2. `reflection/beam-free` (free, about 3.5 min)
-   3. `deepseek/deepseek-v4.1-flash-1017` (paid fallback)
+   2. `deepseek/deepseek-v4.1-flash-1017` (paid fallback)
 7. **Docs.** Add a short section to the repo's `AGENTS.md` (or `CLAUDE.md`):
    roborev runs only via `rwx run .rwx/roborev.yml --wait` and is the only
    pre-push gate; the model list is the `GATEWAY_MODELS` waterfall (reorder by
