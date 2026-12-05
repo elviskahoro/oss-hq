@@ -176,7 +176,7 @@ read too.
 | Pull issues from DoltHub or Linear | [`beads-sync`](skills/beads-sync/SKILL.md) |
 | Record or look up what agents learned | [`cq`](skills/cq/SKILL.md) |
 | Read, write, format, validate, or convert KSON (`.kson`) files | [`kson`](https://github.com/elviskahoro/kson/blob/main/skills/kson/SKILL.md) (`npx skills add elviskahoro/kson`) |
-| Format and lint through RWX instead of local tools | [`rwx-trunk-check`](skills/rwx-trunk-check/SKILL.md) (`npx skills add elviskahoro/oss-hq --skill rwx-trunk-check`) |
+| Run CI, lint, format, tests or any command through RWX instead of local tools | [`rwx-run-anything`](skills/rwx-run-anything/SKILL.md) (`npx skills add elviskahoro/oss-hq --skill rwx-run-anything`) |
 | Configure Pullfrog reviews | [`pullfrog-kilo-setup`](skills/pullfrog-kilo-setup/SKILL.md) |
 | Log in to Entire from a workspace | [`entire-device-login`](skills/entire-device-login/SKILL.md) |
 | Capture Claude sessions in Paper Compute | [`paper-compute-sandbox`](skills/paper-compute-sandbox/SKILL.md) |
