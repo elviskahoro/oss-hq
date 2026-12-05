@@ -2,7 +2,7 @@
 # .rwx/pullfrog.yml, which owns the trigger, status check and concurrency pools.
 package:
   name: elviskahoro/pullfrog
-  version: 2.1.0
+  version: 2.1.2
   description: Review a pull request with Pullfrog via the Vercel AI Gateway, using the first healthy model of an ordered list (fallback only when a model is down) and fail unless the structured verdict approves it.
   source_code_url: https://github.com/elviskahoro/oss-hq/tree/main/rwx-packages/pullfrog
   issue_tracker_url: https://github.com/elviskahoro/oss-hq/issues
@@ -23,6 +23,9 @@ package:
     pr:
       description: "Pull request number"
       required: true
+    pullfrog-ref:
+      description: "Git ref (pin a SHA) of elviskahoro/pullfrog to build and run instead of the npm release"
+      default: ec12b34b6d53711eac9e9fd1df9532177e9a7eb3
     review-guidelines:
       description: "Extra repository-specific review guidelines appended to the prompt"
       default: ""
@@ -33,13 +36,31 @@ tasks:
     with:
       node-version: "24.22.3"
 
+  # Run the fork, not the npm release: clone it outside the PR checkout and build dist/.
+  - key: pullfrog-fork
+    call: git/clone 2.4.1
+    with:
+      repository: https://github.com/elviskahoro/pullfrog.git
+      ref: ${{ params.pullfrog-ref }}
+      path: /tmp/pullfrog-fork
+      preserve-git-dir: false
+
+  - key: pullfrog-build
+    use: [node, pullfrog-fork]
+    run: |
+      set -euo pipefail
+      cd /tmp/pullfrog-fork
+      corepack enable
+      pnpm install --frozen-lockfile
+      pnpm build
+
   - key: pullfrog
-    use: [package.use, node]
+    use: [package.use, node, pullfrog-build]
     cache: false
     timeout: 45m
     env:
       PR: ${{ params.pr }}
-      PULLFROG_VERSION: "0.1.131"
+      PULLFROG_VERSION: "0.1.167"
       GITHUB_REPOSITORY: ${{ params.repository }}
       REVIEW_GUIDELINES: ${{ params.review-guidelines }}
       INPUT_MODEL: openai-compatible/byok
@@ -178,7 +199,7 @@ tasks:
         export OPENAI_COMPATIBLE_MODEL="$id" OPENAI_COMPATIBLE_CONTEXT="$ctx" OPENAI_COMPATIBLE_MAX_OUTPUT="$max"
         echo "model ${id}: reviewing"
         : > "$log"
-        timeout "${tmo:-900}" env -u NONCE npx --yes "pullfrog@$PULLFROG_VERSION" gha </dev/null 2>&1 | tee -a "$log" || true
+        timeout "${tmo:-900}" env -u NONCE node /tmp/pullfrog-fork/dist/cli.mjs gha </dev/null 2>&1 | tee -a "$log" || true
         decided="$id"
         has_verdict || echo "model ${id}: healthy but returned no verdict; failing the gate" >&2
         break
