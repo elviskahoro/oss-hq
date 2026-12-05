@@ -2,14 +2,14 @@
 # .rwx/pullfrog.yml, which owns the trigger, status check and concurrency pools.
 package:
   name: elviskahoro/pullfrog
-  version: 2.0.1
-  description: Review a pull request with Pullfrog via the Vercel AI Gateway, trying an ordered model list and fail unless the structured verdict approves it.
+  version: 2.1.0
+  description: Review a pull request with Pullfrog via the Vercel AI Gateway, using the first healthy model of an ordered list (fallback only when a model is down) and fail unless the structured verdict approves it.
   source_code_url: https://github.com/elviskahoro/oss-hq/tree/main/rwx-packages/pullfrog
   issue_tracker_url: https://github.com/elviskahoro/oss-hq/issues
   visibility: private
   parameters:
     gateway-models:
-      description: "From the code-review vault (GATEWAY_MODELS): one model per line, `id|context|max-output|timeout-seconds`, tried in order (free first, paid last)"
+      description: "From the code-review vault (GATEWAY_MODELS): one model per line, `id|context|max-output|timeout-seconds`, primary model first, then fallbacks used only when the earlier model is down"
       required: true
     gateway-api-key:
       description: "From the code-review vault (AI_GATEWAY_API_KEY)"
@@ -152,29 +152,39 @@ tasks:
       # The log lives outside the checkout: a file in the working tree makes the
       # runner refuse to check out the PR.
       log=/tmp/pullfrog.log
-      # Waterfall: try each model in order (free first, paid last); stop at the
-      # first run that returns a verdict carrying the nonce. A model that errors
-      # (rate limit, quota, outage, bad id) or ends without calling set_output
-      # (#218) falls through to the next. 1800s budget for starting new models.
+      # One model reviews. Later models in the list are fallbacks used only when
+      # the earlier one is down (probe fails); a healthy model that returns no
+      # verdict fails the gate instead of falling through. 1800s probe budget.
       has_verdict() {
         grep -q "::pullfrog-output::" "$log" \
           && grep "::pullfrog-output::" "$log" | tail -1 | sed 's/.*::pullfrog-output:://' | base64 -d 2>/dev/null | grep -q "$NONCE"
+      }
+      probe() {
+        curl -sS -o /dev/null -m 30 -w '%{http_code}' \
+          -H "Authorization: Bearer $OPENAI_COMPATIBLE_API_KEY" -H "Content-Type: application/json" \
+          -d "$(printf '{"model":"%s","max_tokens":1,"messages":[{"role":"user","content":"ping"}]}' "$1")" \
+          "$OPENAI_COMPATIBLE_BASE_URL/chat/completions" 2>/dev/null || true
       }
       start=$SECONDS
       decided=""
       while IFS='|' read -r id ctx max tmo; do
         [ -n "$id" ] || continue
         if [ $((SECONDS - start)) -ge 1800 ]; then echo "time budget spent; no more models" >&2; break; fi
+        code="$(probe "$id")"
+        case "$code" in
+          2??) ;;
+          *) echo "model ${id}: down (probe HTTP ${code:-none}); trying next" >&2; continue ;;
+        esac
         export OPENAI_COMPATIBLE_MODEL="$id" OPENAI_COMPATIBLE_CONTEXT="$ctx" OPENAI_COMPATIBLE_MAX_OUTPUT="$max"
-        for attempt in 1 2; do
-          echo "model ${id}: attempt ${attempt}"
-          : > "$log"
-          timeout "${tmo:-900}" env -u NONCE npx --yes "pullfrog@$PULLFROG_VERSION" gha </dev/null 2>&1 | tee -a "$log" || true
-          if has_verdict; then decided="$id"; break 2; fi
-          echo "model ${id}: no verdict on attempt ${attempt}" >&2
-        done
+        echo "model ${id}: reviewing"
+        : > "$log"
+        timeout "${tmo:-900}" env -u NONCE npx --yes "pullfrog@$PULLFROG_VERSION" gha </dev/null 2>&1 | tee -a "$log" || true
+        decided="$id"
+        has_verdict || echo "model ${id}: healthy but returned no verdict; failing the gate" >&2
+        break
       done <<< "$GATEWAY_MODELS"
-      [ -n "$decided" ] && echo "verdict decided by ${decided}"
+      [ -n "$decided" ] || { echo "no model in GATEWAY_MODELS was reachable" >&2; exit 1; }
+      echo "review by ${decided}"
 
       # The gate: decode the last ::pullfrog-output:: line and fail unless approve.
       LOG="$log" NONCE="$NONCE" node -e '
