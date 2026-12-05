@@ -68,8 +68,8 @@ One model per line: `id|context|max-output|timeout-seconds`, tried top to
 bottom. Only the first model runs on a normal PR; the next runs only if it
 fails (preflight error, timeout, or no verdict). Current list:
 `nvidia/nemotron-3.5-lightning-free` (free, primary, ~50s per review),
-`reflection/beam-free` (free, ~3.5 min), then paid
-`deepseek/deepseek-v4.1-flash-1017` (last fallback). Tested and rejected:
+then paid `deepseek/deepseek-v4.1-flash-1017` (last fallback). Tested and
+rejected: `reflection/beam-free` (free tier ended, gateway returns 404),
 `recursive/flint-v1.0` (too slow), `scaledown/toolcall` (fails the pi
 preflight), `stealth/glyph-cluster` (needs paid gateway credits). Change
 order or entries by editing the vault var; no repo change is needed. Rank new
