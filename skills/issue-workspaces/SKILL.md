@@ -39,3 +39,7 @@ For this user, `needs-human` means "start in plan mode first", not "do not pick 
 - Workspace names are `<repo>-issue-<n>`. A rerun creates duplicates, so track what has been dispatched.
 - Many workspaces run agents in parallel and cost money; use `limit` and `label` to keep batches small.
 - Unit tests: `rwx run .rwx/test-prompts.yml --wait --fail-fast` (`tests/test_issues_manifest.py`).
+
+## Auto-start on new issues (webhook)
+
+[`.rwx/issue-autostart.yml`](../../.rwx/issue-autostart.yml) is an RWX webhook pipeline. A GitHub repo webhook (Issues event, `application/json`) POSTs to `https://cloud.rwx.com/webhooks/elviskahoro/oss-hq-issue-autostart?x-rwx-webhook-token=<token>` (token from the RWX webhooks page). It only runs for `opened` issues authored by `elviskahoro`, then runs the same dispatch as above with `ISSUE_ONLY=<number>`, so the trust and skip-label rules apply unchanged. Add the webhook once per repo to cover; test from a branch with `&ref=<branch>`.

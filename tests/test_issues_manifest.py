@@ -90,3 +90,26 @@ def test_skip_reason_allows_trusted_bots():
     assert di.skip_reason(bot, pats) is None
     other = {"author": "someone-else[bot]", "author_association": "CONTRIBUTOR", "labels": []}
     assert di.skip_reason(other, pats) == "author: CONTRIBUTOR"
+
+
+def test_issue_only_limits_dispatch(monkeypatch, capsys, tmp_path):
+    import sys
+    sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "ci"))
+    import dispatch_issues as di
+
+    tpl = tmp_path / "t.md"
+    tpl.write_text("T")
+    issues = [
+        {"repo": "o/r", "number": n, "title": "t", "url": "u", "labels": [], "body": "", "author_association": "OWNER"}
+        for n in (1, 2, 3)
+    ]
+    monkeypatch.setattr(di, "list_issues", lambda *a, **k: issues)
+    for k, v in {"PR_TEMPLATE": str(tpl), "GITHUB_TOKEN": "x", "ISSUE_REPOS": "o/r", "ISSUE_ONLY": "2"}.items():
+        monkeypatch.setenv(k, v)
+    monkeypatch.delenv("DISPATCH_RUN", raising=False)
+    try:
+        di.main()
+    except SystemExit as e:
+        assert e.code == 0
+    out = capsys.readouterr().out
+    assert "r-issue-2" in out and "r-issue-1" not in out and "r-issue-3" not in out
