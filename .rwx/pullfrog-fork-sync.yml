@@ -1,0 +1,63 @@
+# Propagate updates of the elviskahoro/pullfrog fork into the pullfrog RWX
+# package: when fork main moves past the SHA pinned in
+# rwx-packages/pullfrog/rwx-package.yml, open a PR that bumps the pin and the
+# package version (and the wrapper's version in .rwx/pullfrog.yml).
+# Publishing stays a manual step after merge (see AGENTS.md):
+#   cd rwx-packages/pullfrog && rwx package build --publish
+# On demand: rwx run .rwx/pullfrog-fork-sync.yml --wait
+on:
+  cron:
+    - key: pullfrog-fork-sync
+      schedule: "17 * * * *"
+  cli:
+    init:
+      commit-sha: ${{ event.git.sha }}
+
+base:
+  image: ubuntu:24.04
+  config: rwx/base 1.2.0
+
+tasks:
+  - key: code
+    call: git/clone 2.4.1
+    with:
+      repository: https://github.com/elviskahoro/oss-hq.git
+      ref: ${{ init.commit-sha }}
+      preserve-git-dir: true
+
+  - key: bump-pin
+    use: code
+    cache: false # fork main moves without any file here changing
+    env:
+      FORK_TOKEN: ${{ vaults.rwx-pr-opener.github-apps.rwx-pr-opener-elviskahoro.token }}
+    run: |
+      set -euo pipefail
+      pkg=rwx-packages/pullfrog/rwx-package.yml
+      wrapper=.rwx/pullfrog.yml
+      new=$(git ls-remote "https://x-access-token:${FORK_TOKEN}@github.com/elviskahoro/pullfrog.git" refs/heads/main | cut -f1)
+      [[ "$new" =~ ^[0-9a-f]{40}$ ]] || { echo "could not resolve fork main" >&2; exit 1; }
+      old=$(awk '/pullfrog-ref:/{f=1} f&&/default:/{print $2; exit}' "$pkg")
+      echo "pinned=$old fork-main=$new"
+      if [ "$old" = "$new" ]; then echo "up to date"; echo -n no > "$RWX_VALUES/changed"; echo -n "" > "$RWX_VALUES/summary"; exit 0; fi
+      ver=$(awk '/^  version:/{print $2; exit}' "$pkg")
+      next="${ver%.*}.$(( ${ver##*.} + 1 ))"
+      sed -i "s/^  version: ${ver}\$/  version: ${next}/" "$pkg"
+      sed -i "s/default: ${old}/default: ${new}/" "$pkg"
+      sed -i "s#call: elviskahoro/pullfrog ${ver}#call: elviskahoro/pullfrog ${next}#" "$wrapper"
+      echo -n yes > "$RWX_VALUES/changed"
+      echo -n "${old:0:7} -> ${new:0:7} (package ${ver} -> ${next})" > "$RWX_VALUES/summary"
+
+  - key: create-pull-request
+    use: bump-pin
+    if: ${{ tasks.bump-pin.values.changed == 'yes' }}
+    call: github/create-pull-request 1.3.0
+    with:
+      github-token: ${{ vaults.rwx-pr-opener.github-apps.rwx-pr-opener-elviskahoro.token }}
+      branch-prefix: pullfrog-fork-sync
+      pull-request-title: "chore(rwx): sync pullfrog package to fork main"
+      pull-request-body: |
+        Fork `elviskahoro/pullfrog` main moved: ${{ tasks.bump-pin.values.summary }}.
+
+        After merge, publish: `cd rwx-packages/pullfrog && rwx package build --publish`.
+
+        No issue: automated pullfrog fork sync
