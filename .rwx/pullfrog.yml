@@ -51,7 +51,7 @@ tasks:
 
   - key: pullfrog
     use: code
-    call: elviskahoro/pullfrog 2.1.2
+    call: elviskahoro/pullfrog 2.1.3
     with:
       repository: elviskahoro/oss-hq
       pr: ${{ init.pr }}
