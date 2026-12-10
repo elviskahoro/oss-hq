@@ -43,6 +43,10 @@ Agents run CI on [RWX](https://www.rwx.com) before opening a PR. Full detail: [`
 - `rwx docs search "<q>"` / `rwx docs pull <path>`: current docs. Use Bash, not WebFetch. Don't write `.rwx` YAML from memory; `rwx docs pull /migrating/rwx-reference` first.
 - Migrating GitHub Actions: [`migrate-from-gha`](skills/migrate-from-gha/SKILL.md), then [`review-gha-migration`](skills/review-gha-migration/SKILL.md).
 
+### PRs closed unmerged by the RWX bot
+
+sdk-python-linear#338 (2026-12-10) was closed with no comment by `rwx-elviskahoro-all[bot]` (the RWX GitHub App), not Trunk, Pullfrog or the sweeper; no repo `.rwx/*.yml` closes PRs, so it was an API call with the RWX token. Find the actor with `gh api repos/<owner>/<repo>/issues/<n>/events --jq '.[]|select(.event=="closed")|.actor.login'`; if the head SHA still matches, `gh pr reopen <n>`. Agents must never close PRs; comment instead.
+
 ### Vault links
 
 When pointing a person at an RWX vault, give its deep link, built per [`skills/rwx-vault-link`](skills/rwx-vault-link/SKILL.md).
