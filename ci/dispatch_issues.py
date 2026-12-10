@@ -2,7 +2,7 @@
 """Open one Conductor workspace per open issue, with the create-pr prompt attached.
 
 Env: GITHUB_TOKEN, CONDUCTOR_API_KEY (never printed), ISSUE_REPOS, ISSUE_LABEL
-(optional), ISSUE_LIMIT (0 = all), SKIP_LABELS (comma list, trailing * = prefix; default DEFAULT_SKIP_LABELS), SKIP_NUMBERS (comma list of issue numbers already dispatched), PLAN_ALL ("1" = every message starts in plan mode), DISPATCH_RUN ("1" to create; default dry-run),
+(optional), ISSUE_LIMIT (0 = all), SKIP_LABELS (comma list, trailing * = prefix; default DEFAULT_SKIP_LABELS), ISSUE_ONLY (comma list of issue numbers; dispatch only these), SKIP_NUMBERS (comma list of issue numbers already dispatched), PLAN_ALL ("1" = every message starts in plan mode), DISPATCH_RUN ("1" to create; default dry-run),
 PR_TEMPLATE (path to prompts/conductor/create-pr.md).
 Uses the same endpoint as the `conductor` CLI: POST /v0/workspaces.
 """
@@ -128,6 +128,9 @@ def main():
             print(f"skip {issue['repo']}#{issue['number']} ({why if why.startswith('author:') else 'label: ' + why})")
         else:
             kept.append(issue)
+    only = {n.strip() for n in (os.environ.get("ISSUE_ONLY") or "").split(",") if n.strip()}
+    if only:  # webhook path: dispatch just the issue that fired it
+        kept = [i for i in kept if str(i["number"]) in only]
     done = {n.strip() for n in (os.environ.get("SKIP_NUMBERS") or "").split(",") if n.strip()}
     kept = [i for i in kept if str(i["number"]) not in done]  # already dispatched, avoid duplicates
     issues = kept[:limit] if limit else kept

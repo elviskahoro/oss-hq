@@ -1,0 +1,59 @@
+# GitHub repo webhook (Issues event) -> Conductor workspace for issues opened by elviskahoro.
+# Reuses ci/dispatch_issues.py (trust + skip-label rules, create-pr prompt) limited to the one issue.
+# URL: https://cloud.rwx.com/webhooks/elviskahoro/oss-hq-issue-autostart?x-rwx-webhook-token=<token from the RWX webhooks page>
+# GitHub side: repo Settings > Webhooks, content type application/json, event "Issues" only.
+# Test from a branch by appending &ref=<branch>. Vault secrets: GITHUB_ISSUES_TOKEN, CONDUCTOR_API_KEY.
+on:
+  webhook:
+    key: oss-hq-issue-autostart
+    if: ${{ json(event.webhook.body)['action'] == 'opened' && json(event.webhook.body)['issue']['user']['login'] == 'elviskahoro' }}
+    init:
+      body: ${{ event.webhook.body }}
+    title: Issue ${{ json(event.webhook.body)['repository']['full_name'] }}#${{ json(event.webhook.body)['issue']['number'] }}
+  cli:
+    init:
+      body: ""
+
+base:
+  image: ubuntu:24.04
+  config: rwx/base 1.2.0
+
+tool-cache:
+  vault: oss-hq-main
+
+tasks:
+  - key: code
+    call: git/clone 2.4.1
+    with:
+      repository: https://github.com/elviskahoro/oss-hq.git
+      ref: ${{ event.git.sha }}
+
+  - key: uv
+    run: |
+      curl -LsSf https://astral.sh/uv/install.sh | sh
+      echo "$HOME/.local/bin" >> "$RWX_ENV/PATH"
+
+  - key: dagger-cli
+    run: |
+      # Keep in sync with .rwx/dispatch-issues.yml (pinned to the dagger-io SDK in uv.lock).
+      curl -fsSL https://dl.dagger.io/dagger/install.sh | DAGGER_VERSION=0.21.8 BIN_DIR="$HOME/.local/bin" sh
+      echo "$HOME/.local/bin" >> "$RWX_ENV/PATH"
+
+  - key: parse
+    run: |
+      sudo apt-get update -qq && sudo apt-get install -y -qq jq >/dev/null
+      printf '%s' "$BODY" | jq -er '.repository.full_name' > "$RWX_VALUES/repo"
+      printf '%s' "$BODY" | jq -er '.issue.number' > "$RWX_VALUES/number"
+    env:
+      BODY: ${{ init.body }}
+
+  - key: dispatch-issues
+    use: [code, uv, dagger-cli, parse]
+    docker: true
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_ISSUES_TOKEN }}
+      CONDUCTOR_API_KEY: ${{ secrets.CONDUCTOR_API_KEY }}
+      ISSUE_REPOS: ${{ tasks.parse.values.repo }}
+      ISSUE_ONLY: ${{ tasks.parse.values.number }}
+      DISPATCH_RUN: "1"
+    run: uv run dagger run python ci/main.py dispatch-issues
