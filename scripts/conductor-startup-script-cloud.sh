@@ -19,7 +19,7 @@
 #      the locked project references gtm-sdk/cli; no consumer path is assumed.
 #
 # Also: gtm-linear/gtm-attio (uv pip) after uv.
-# Stages: rwx (pinned, checksum-verified) -> infisical -> resend -> railway -> hookdeck -> wrangler (npm) -> entire
+# Stages: rwx (pinned, checksum-verified) -> infisical -> resend -> railway -> hookdeck -> hotdata -> wrangler (npm) -> entire
 # (with git-remote-entire, which git needs on PATH for entire:// remotes) ->
 # python3.13 installed ALONGSIDE 3.9 via dnf on AL2023 (SKIP elsewhere) ->
 # uv (pinned, checksum-verified) -> oz (pinned oz-stable .deb, unpacked without
@@ -27,7 +27,7 @@
 # recovery -> rwx auth (token validated BEFORE it is persisted, so a bad token
 # never overwrites a good one).
 #
-# Pins: RWX_PIN/INFISICAL_PIN/RESEND_PIN/RAILWAY_PIN/HOOKDECK_PIN/WRANGLER_PIN/ENTIRE_PIN/OZ_PIN/UV_PIN and every sha256
+# Pins: RWX_PIN/INFISICAL_PIN/RESEND_PIN/RAILWAY_PIN/HOOKDECK_PIN/HOTDATA_PIN/WRANGLER_PIN/ENTIRE_PIN/OZ_PIN/UV_PIN and every sha256
 # are the single in-repo home of those constants; scripts/validate-pins.sh
 # checks them (uv is also cross-checked against envs/prebuilt and
 # envs/floxhub-provision). Bump: new pin + sha256s from the release's
@@ -629,6 +629,74 @@ hookdeck_install() {
   record PASS hookdeck "v${HOOKDECK_PIN} (${path})"
 }
 
+# --- hotdata ----------------------------------------------------------------
+# Pinned release tarball (the cargo-dist asset the official installer fetches,
+# https://hotdata.dev/install; docs https://www.hotdata.dev/docs/cli-reference),
+# fail-closed sha256 from `gh release view v<pin> -R hotdata-dev/hotdata-cli
+# --json assets`. Installs only the binary: no brew, no skill install, no
+# login. Auth stays separate (HOTDATA_API_KEY from the environment).
+HOTDATA_PIN="0.47.0"
+
+hotdata_install() {
+  if command -v hotdata >/dev/null 2>&1; then
+    record PASS hotdata "reused $(command -v hotdata) ($(hotdata --version 2>&1 | head -1 || true))"
+    return 0
+  fi
+  local target sha256
+  case "$(uname -s)-$(uname -m)" in
+  Linux-x86_64)
+    target="x86_64-unknown-linux-gnu"
+    sha256="005f8c069dc98f259044c24259bc089956d95f3a97c8315a385294c0197ed101"
+    ;;
+  Linux-aarch64)
+    target="aarch64-unknown-linux-gnu"
+    sha256="4040923193c62d7f45703e133165cc23a7a49ebb04413232fd18a9d1bb765c77"
+    ;;
+  Darwin-arm64)
+    target="aarch64-apple-darwin"
+    sha256="df40ff4814346ae4b0dcce2a0932a258b995615cb2c24843c365a60b8d5e9897"
+    ;;
+  Darwin-x86_64)
+    target="x86_64-apple-darwin"
+    sha256="8a5e981d475ed054542192cd3dd7c5306c477c076d8c7274e7549574d03930a2"
+    ;;
+  *)
+    log "error: no pinned hotdata asset for $(uname -s)-$(uname -m)"
+    return 1
+    ;;
+  esac
+  local asset="hotdata-cli-${target}.tar.xz"
+  local dir="${WORK}/hotdata"
+  mkdir -p "${dir}"
+  if ! curl -fsSLo "${dir}/${asset}" "https://github.com/hotdata-dev/hotdata-cli/releases/download/v${HOTDATA_PIN}/${asset}"; then
+    return 1
+  fi
+  if ! checksum_verify "${sha256}" "${dir}/${asset}"; then
+    return 1
+  fi
+  if ! tar -xJf "${dir}/${asset}" -C "${dir}" --strip-components=1 "hotdata-cli-${target}/hotdata" || [[ ! -x "${dir}/hotdata" ]]; then
+    log "error: hotdata tarball did not yield an executable hotdata"
+    return 1
+  fi
+  local path
+  path="$(install_bin "${dir}/hotdata" hotdata || true)"
+  if [[ -z "${path}" ]]; then
+    log "error: could not place the hotdata binary in a bin directory"
+    return 1
+  fi
+  note_placement "${path}"
+  hash -r 2>/dev/null || true
+  if ! command -v hotdata >/dev/null 2>&1; then
+    log "error: hotdata installed at ${path} but not on PATH"
+    return 1
+  fi
+  if ! hotdata --version >/dev/null 2>&1; then
+    log "error: hotdata installed at ${path} but --version failed"
+    return 1
+  fi
+  record PASS hotdata "v${HOTDATA_PIN} (${path})"
+}
+
 # --- wrangler (Cloudflare CLI) ----------------------------------------------
 # Exact-version npm install (npm checks the registry integrity hash). Needs an
 # existing Node >= 22.12 and npm; without them the stage WARNs, since this
@@ -1107,7 +1175,7 @@ gtm_sdk_dependency_repair() {
 # python313_stage); otherwise say so plainly, since the stage errors that
 # follow ("tarball did not yield an executable") would hide the real cause.
 ensure_archive_tools() {
-  if command -v tar >/dev/null 2>&1 && command -v gzip >/dev/null 2>&1; then
+  if command -v tar >/dev/null 2>&1 && command -v gzip >/dev/null 2>&1 && command -v xz >/dev/null 2>&1; then
     return 0
   fi
   if [[ "$(uname -s)" != "Linux" ]] || ! command -v dnf >/dev/null 2>&1; then
@@ -1123,8 +1191,8 @@ ensure_archive_tools() {
       return 1
     fi
   fi
-  log "installing tar and gzip (missing on this image)"
-  if ! ${sudo_cmd} dnf install -y tar gzip; then
+  log "installing tar, gzip and xz (missing on this image)"
+  if ! ${sudo_cmd} dnf install -y tar gzip xz; then
     log "error: dnf install tar gzip failed"
     return 1
   fi
@@ -1143,6 +1211,7 @@ if infisical_install; then :; else record FAIL infisical "provisioning failed �
 if resend_install; then :; else record FAIL resend "provisioning failed — see messages above"; FAILED=1; fi
 if railway_install; then :; else record FAIL railway "provisioning failed — see messages above"; FAILED=1; fi
 if hookdeck_install; then :; else record FAIL hookdeck "provisioning failed — see messages above"; FAILED=1; fi
+if hotdata_install; then :; else record FAIL hotdata "provisioning failed — see messages above"; FAILED=1; fi
 if wrangler_install; then :; else record FAIL wrangler "provisioning failed — see messages above"; FAILED=1; fi
 # entire: operator-driven `entire enable` is never run here (a per-repo decision).
 if entire_install; then :; else record FAIL entire "provisioning failed — see messages above"; FAILED=1; fi

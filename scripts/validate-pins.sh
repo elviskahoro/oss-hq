@@ -153,6 +153,20 @@ else
   fail "hookdeck sha256" "expected 4 valid platform hashes, got ${HOOKDECK_N}"
 fi
 
+# 6e. HOTDATA_PIN + its four per-platform sha256s.
+HOTDATA_VALUE="$(sed -n 's/^HOTDATA_PIN="\([^"]*\)".*/\1/p' "${STARTUP}")"
+if [[ "${HOTDATA_VALUE}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  pass "HOTDATA_PIN" "exact pin ${HOTDATA_VALUE}"
+else
+  fail "HOTDATA_PIN" "missing or not an exact x.y.z pin: ${HOTDATA_VALUE:-<missing>}"
+fi
+HOTDATA_N="$(awk '/^hotdata_install\(\)/,/^}$/' "${STARTUP}" | grep -cE '^ *sha256="[0-9a-f]{64}"' || true)"
+if [[ "${HOTDATA_N}" == 4 ]]; then
+  pass "hotdata sha256" "4 platform hashes, all 64-char hex"
+else
+  fail "hotdata sha256" "expected 4 valid platform hashes, got ${HOTDATA_N}"
+fi
+
 # 6c. OZ_PIN + the per-arch sha256s in oz_install(): the pin is the exact
 # oz-stable package version (dotted, ending in .stable.NN) and both Linux
 # hashes must be 64-char hex.

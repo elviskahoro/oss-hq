@@ -103,7 +103,7 @@ case "${RUN1_OUTPUT}" in
 *" | FAIL |"*) fail "fresh run recorded FAIL row(s)" ;;
 esac
 case "${RUN1_OUTPUT}" in *"RWX_ACCESS_TOKEN not set"*) ;; *) fail "fresh run missing the no-token WARN row" ;; esac
-for stage in rwx infisical resend railway hookdeck wrangler entire oz python3.13 uv; do
+for stage in rwx infisical resend railway hookdeck hotdata wrangler entire oz python3.13 uv; do
   case "${RUN1_OUTPUT}" in *" ${stage} | PASS |"*) ;; *) fail "fresh run missing a PASS row for ${stage}" ;; esac
 done
 for gone in roborev pi pytools python3.11; do
@@ -141,6 +141,11 @@ su - sandbox-user -c "
   at_local_bin hookdeck
   out=\"\$(hookdeck version 2>&1)\" || true
   printf '%s' \"\${out}\" | grep -q \"\$(pin HOOKDECK_PIN)\" || fail \"hookdeck does not report the pin: \${out}\"
+
+  at_local_bin hotdata
+  out=\"\$(hotdata --version 2>&1)\" || true
+  printf '%s' \"\${out}\" | grep -q \"\$(pin HOTDATA_PIN)\" || fail \"hotdata does not report the pin: \${out}\"
+  hotdata --help >/dev/null 2>&1 || fail \"hotdata --help failed\"
 
   at_local_bin wrangler
   out=\"\$(wrangler --version 2>&1)\" || true
