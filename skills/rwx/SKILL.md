@@ -293,11 +293,3 @@ Docs: `rwx docs pull /tool-caches`. A top-level `tool-cache: {vault: <repo>-main
 - Verify: with a watched issue closed, `rwx run .rwx/check-closed-issues.yml --wait` should fail and post to the channel.
 
 To track an upstream issue, add it to `watched-issues.json` (see [Tracking upstream issues](../../AGENTS.md#tracking-upstream-issues)); don't open a tracking issue in this repo.
-
-## PR closed unmerged by `rwx-elviskahoro-all[bot]`
-
-Seen on sdk-python-linear#338 (2026-12-10): the timeline showed `closed` by the RWX GitHub App (`rwx-elviskahoro-all[bot]`), no comment, no `merged` event. Nothing in that repo's `.rwx/*.yml` closes PRs (no `gh pr close`/state edits), so the close came from an RWX-token API call (an agent or run using the RWX app identity), not Trunk, Pullfrog or the claim sweeper. Not reproducible from repo config.
-
-- Find the actor: `gh api repos/<owner>/<repo>/issues/<n>/events --jq '.[]|select(.event=="closed")|.actor.login'`.
-- If found closed unmerged, check the head SHA still matches, then `gh pr reopen <n>`.
-- Never close a PR from an agent run; leave a comment instead.
