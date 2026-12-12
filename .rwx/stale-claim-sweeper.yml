@@ -3,8 +3,7 @@
 # AGENT-LABELS.md step 5. Runs every 6 hours (writes; set the cron apply flag to "0" for a dry run); on demand:
 #   rwx run .rwx/stale-claim-sweeper.yml --wait            # prints what it would flag
 #   rwx run .rwx/stale-claim-sweeper.yml --init apply=1 --wait
-# Secret: GITHUB_ISSUES_WRITE_TOKEN, with issues:write on every repo in all three owners. The read-only
-# GITHUB_ISSUES_TOKEN used by dispatch-issues.yml cannot write.
+# Auth: GitHub App rwx-automation-elviskahoro (oss-hq-main vault); needs Issues write and installation on each owner.
 on:
   cron:
     - key: stale-claim-sweeper
@@ -38,7 +37,7 @@ tasks:
     cache: false
     timeout: 10m
     env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_ISSUES_WRITE_TOKEN }}
+      GITHUB_TOKEN: ${{ vaults.oss-hq-main.github-apps.rwx-automation-elviskahoro.token }}
       APPLY: ${{ init.apply }}
     run: |
       set -euo pipefail

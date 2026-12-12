@@ -2,7 +2,7 @@
 # Dry-run by default. Create for real with --init run=1; cap with --init limit=1 first.
 # Run: rwx run .rwx/dispatch-issues.yml --init repos="owner/a,owner/b" [--init label=bug] [--init limit=1] [--init skip_labels=a,b*] [--init skip_numbers=1,2] [--init plan_all=1] [--init run=1] --wait
 # Issues with a skip label are not dispatched (default list in ci/dispatch_issues.py; empty skip_labels uses it).
-# Vault secrets: GITHUB_ISSUES_TOKEN (issues read), CONDUCTOR_API_KEY. Never printed.
+# Vault: GitHub App rwx-automation-elviskahoro (issues read) in oss-hq-main; secret CONDUCTOR_API_KEY. Never printed.
 on:
   cli:
     init:
@@ -46,7 +46,7 @@ tasks:
     tool-cache: dispatch-issues-dispatch-issues
     docker: true
     env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_ISSUES_TOKEN }}
+      GITHUB_TOKEN: ${{ vaults.oss-hq-main.github-apps.rwx-automation-elviskahoro.token }}
       CONDUCTOR_API_KEY: ${{ secrets.CONDUCTOR_API_KEY }}
       ISSUE_REPOS: ${{ init.repos }}
       ISSUE_LABEL: ${{ init.label }}

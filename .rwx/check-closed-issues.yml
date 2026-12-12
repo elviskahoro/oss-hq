@@ -4,7 +4,7 @@
 # notification (cron runs that fail) now means "the check is broken", not "something closed".
 # Watched: watched-issues.json, issues we filed in repos we do not own, and the
 # "Upstream:" links of our open status::blocked-external issues.
-# Secrets: GITHUB_ISSUES_TOKEN (read access to issues on every repo in all three owners), SLACK_BOT_TOKEN.
+# Secrets: GitHub App rwx-automation-elviskahoro (oss-hq-main vault), secret SLACK_BOT_TOKEN.
 on:
   cron:
     - key: check-closed-issues
