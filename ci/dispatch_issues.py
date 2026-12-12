@@ -109,7 +109,8 @@ def create_workspace(payload, key):
                 return json.load(r)
         except urllib.error.HTTPError as e:
             if e.code != 429 or attempt == 5:
-                raise
+                hint = " (check CONDUCTOR_API_KEY)" if e.code in (401, 403) else ""
+                raise RuntimeError(f"Conductor POST {API}/v0/workspaces -> {e.code} {e.reason}{hint}") from e
             time.sleep(int(e.headers.get("Retry-After") or 15) + 1)  # workspace creation is rate limited
 
 
@@ -119,8 +120,13 @@ def main():
     limit = int(os.environ.get("ISSUE_LIMIT") or 0)
     skip = [p.strip() for p in (os.environ.get("SKIP_LABELS") or DEFAULT_SKIP_LABELS).split(",") if p.strip()]
     issues = []
+    list_failed = 0
     for repo in parse_repos(os.environ["ISSUE_REPOS"]):
-        issues += list_issues(repo, gh, os.environ.get("ISSUE_LABEL", ""))
+        try:
+            issues += list_issues(repo, gh, os.environ.get("ISSUE_LABEL", ""))
+        except RuntimeError as e:
+            list_failed += 1
+            print(f"error: {repo}: {e}", file=sys.stderr)
     kept = []
     for issue in issues:
         why = skip_reason(issue, skip)
@@ -149,7 +155,7 @@ def main():
             detail = e.read().decode()[:300] if hasattr(e, "read") else ""
             print(f"error: {tag}: {e} {detail}", file=sys.stderr)
     print(f"{len(issues)} issues, {failed} failed")
-    sys.exit(1 if failed else 0)
+    sys.exit(1 if failed or list_failed else 0)
 
 
 if __name__ == "__main__":
