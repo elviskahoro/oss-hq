@@ -7,7 +7,9 @@ Watched items are the union of:
   2. every issue we authored in a repo we do not own, once closed after SINCE;
   3. every "Upstream: <issue or PR URL>" line in an open issue of ours labeled
      status::blocked-external.
-Exits 1 when any of them closed after SINCE or a lookup failed (so RWX's
+When SLACK_BOT_TOKEN and SLACK_CHANNEL are set, closed items (with links) and lookup errors are
+posted to Slack, and the exit code is 1 only for lookup errors (or a failed
+post). Without it, exits 1 when any item closed or a lookup failed (so RWX's
 run-result notification fires); exits 0 otherwise.  GITHUB_TOKEN is optional,
 but without it private repos are invisible and the rate limit is low.
 """
@@ -45,6 +47,30 @@ def get(path):
 
 def fetch(repo, number):
     return get(f"repos/{repo}/issues/{number}")
+
+
+def slack_text(hits, errors):
+    lines = []
+    if hits:
+        lines.append(f"*{len(hits)} watched item(s) closed*")
+        lines += [f"• {h}" for h in hits]
+    if errors:
+        lines.append(f"*{len(errors)} lookup error(s)*")
+        lines += [f"• {e}" for e in errors]
+    return "\n".join(lines)
+
+
+def post_slack(token, channel, text):
+    body = json.dumps({"channel": channel, "text": text}).encode()
+    req = urllib.request.Request(
+        "https://slack.com/api/chat.postMessage",
+        body,
+        {"Content-Type": "application/json; charset=utf-8", "Authorization": f"Bearer {token}"},
+    )
+    with urllib.request.urlopen(req, timeout=30) as r:
+        res = json.load(r)
+    if not res.get("ok"):
+        raise RuntimeError(res.get("error", "unknown"))
 
 
 def search(query):
@@ -148,6 +174,14 @@ def main(argv):
         print(f"ERROR {e}")
     for h in hits:
         print(h)
+    token, channel = os.environ.get("SLACK_BOT_TOKEN"), os.environ.get("SLACK_CHANNEL")
+    if token and channel and (hits or errors):
+        try:
+            post_slack(token, channel, slack_text(hits, errors))
+        except Exception as e:
+            print(f"ERROR slack post failed: {e}")
+            return 1
+        return 1 if errors else 0
     return 1 if hits or errors else 0
 
 
