@@ -113,3 +113,18 @@ def test_issue_only_limits_dispatch(monkeypatch, capsys, tmp_path):
         assert e.code == 0
     out = capsys.readouterr().out
     assert "r-issue-2" in out and "r-issue-1" not in out and "r-issue-3" not in out
+
+
+def test_fetch_page_401_names_url_and_token_hint(monkeypatch):
+    import io
+    import urllib.error
+
+    def boom(req, timeout=0):
+        raise urllib.error.HTTPError(req.full_url, 401, "Unauthorized", {}, io.BytesIO())
+
+    monkeypatch.setattr(im.urllib.request, "urlopen", boom)
+    with pytest.raises(RuntimeError) as ei:
+        im.fetch_page("https://api.github.com/repos/a/b/issues", "secret-token")
+    msg = str(ei.value)
+    assert "401" in msg and "repos/a/b/issues" in msg and "GITHUB_ISSUES_TOKEN" in msg
+    assert "secret-token" not in msg

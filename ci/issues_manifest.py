@@ -5,6 +5,7 @@ Used by dispatch_issues.py. Each issue is {repo, number, title, url, labels, bod
 """
 import json
 import re
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -40,8 +41,12 @@ def fetch_page(url, token):
     req = urllib.request.Request(
         url, headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"}
     )
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.load(r), r.headers.get("Link", "")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.load(r), r.headers.get("Link", "")
+    except urllib.error.HTTPError as e:
+        hint = " (GITHUB_ISSUES_TOKEN expired, revoked, or lacks access to this repo)" if e.code in (401, 403, 404) else ""
+        raise RuntimeError(f"GitHub GET {url} -> {e.code} {e.reason}{hint}") from e
 
 
 def list_issues(repo, token, label=""):
