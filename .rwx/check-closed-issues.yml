@@ -1,9 +1,10 @@
 # Daily: report watched GitHub issues/PRs that closed in the last 24h.
-# The run FAILS when something closed (or a lookup errored); the RWX Slack
-# "run result" org notification (filter: cron runs that fail) delivers it.
+# ci/check_closed_issues.py (Dagger) runs the check and posts closed items, with links, to Slack
+# (secret SLACK_BOT_TOKEN). The run fails only on lookup errors, so the RWX "run result"
+# notification (cron runs that fail) now means "the check is broken", not "something closed".
 # Watched: watched-issues.json, issues we filed in repos we do not own, and the
 # "Upstream:" links of our open status::blocked-external issues.
-# Secret: GITHUB_ISSUES_TOKEN (read access to issues on every repo in all three owners).
+# Secrets: GITHUB_ISSUES_TOKEN (read access to issues on every repo in all three owners), SLACK_BOT_TOKEN.
 on:
   cron:
     - key: check-closed-issues
@@ -27,13 +28,39 @@ tasks:
       repository: https://github.com/elviskahoro/oss-hq.git
       ref: ${{ init.commit-sha }}
 
+  - key: uv-install
+    run: |
+      set -euo pipefail
+      script="$(mktemp)"
+      trap 'rm -f "${script}"' EXIT
+      curl -LsSf https://astral.sh/uv/0.11.29/install.sh -o "${script}"
+      echo "504a79fd2ed0dcd47e7f04f0792cfd0871f62e24a7fe40fa8ae0f563a369f2bd  ${script}" | sha256sum -c -
+      sh "${script}"
+      echo "$HOME/.local/bin" >> "$RWX_ENV/PATH"
+
+  - key: dagger-install
+    run: |
+      set -euo pipefail
+      script="$(mktemp)"
+      trap 'rm -f "${script}"' EXIT
+      curl -fsSL https://dl.dagger.io/dagger/install.sh -o "${script}"
+      echo "2f7d6c4892d22dfb89e3ac226b33d20627aa4ab62cd33ae8dd792588935f673d  ${script}" | sha256sum -c -
+      mkdir -p "$HOME/.local"
+      DAGGER_VERSION=0.21.10 BIN_DIR="$HOME/.local/bin" sh "${script}"
+      echo "$HOME/.local/bin" >> "$RWX_ENV/PATH"
+
   - key: check
-    use: code
+    use: [code, uv-install, dagger-install]
+    docker: true
     cache: false
+    timeout: 15m
     env:
       GITHUB_TOKEN: ${{ vaults.oss-hq-main.github-apps.rwx-automation-elviskahoro.token }}
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+      SLACK_CHANNEL: C0CJ334JL3G
+      SINCE: ${{ init.since }}
     run: |
-      since="${{ init.since }}"
+      since="$SINCE"
       # Window = the 24h before the scheduled time (cron is daily, so windows tile).
       # Manual runs (no cron time) look back 24h from now.
       if [ -n "$since" ]; then
@@ -41,4 +68,4 @@ tasks:
       else
         since=$(date -u -d "24 hours ago" +%Y-%m-%dT%H:%M:%SZ)
       fi
-      python3 scripts/check-closed-issues.py watched-issues.json "$since"
+      SINCE="$since" dagger run uv run ci/check_closed_issues.py
