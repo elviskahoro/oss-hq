@@ -2,7 +2,7 @@
 # open PR, and open issues with no type::* label. Read-only. The run FAILS when anything is listed;
 # the RWX run-result notification (cron runs that fail) delivers it, and the task log has the Markdown.
 # On demand: rwx run .rwx/claims-report.yml --wait
-# Secret: GITHUB_ISSUES_TOKEN (read access to issues on every repo in all three owners).
+# Auth: GitHub App rwx-automation-elviskahoro (oss-hq-main vault); covers only owners where it is installed.
 on:
   cron:
     - key: weekly-claims-report
@@ -29,5 +29,5 @@ tasks:
     cache: false
     timeout: 10m
     env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_ISSUES_TOKEN }}
+      GITHUB_TOKEN: ${{ vaults.oss-hq-main.github-apps.rwx-automation-elviskahoro.token }}
     run: python3 ci/claims_report.py

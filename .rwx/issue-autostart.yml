@@ -2,7 +2,7 @@
 # Reuses ci/dispatch_issues.py (trust + skip-label rules, create-pr prompt) limited to the one issue.
 # URL: https://cloud.rwx.com/webhooks/elviskahoro/oss-hq-issue-autostart?x-rwx-webhook-token=<token from the RWX webhooks page>
 # GitHub side: repo Settings > Webhooks, content type application/json, event "Issues" only.
-# Test from a branch by appending &ref=<branch>. Vault secrets: GITHUB_ISSUES_TOKEN, CONDUCTOR_API_KEY.
+# Test from a branch by appending &ref=<branch>. Vault: GitHub App rwx-automation-elviskahoro, secret CONDUCTOR_API_KEY.
 on:
   webhook:
     key: oss-hq-issue-autostart
@@ -51,7 +51,7 @@ tasks:
     use: [code, uv, dagger-cli, parse]
     docker: true
     env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_ISSUES_TOKEN }}
+      GITHUB_TOKEN: ${{ vaults.oss-hq-main.github-apps.rwx-automation-elviskahoro.token }}
       CONDUCTOR_API_KEY: ${{ secrets.CONDUCTOR_API_KEY }}
       ISSUE_REPOS: ${{ tasks.parse.values.repo }}
       ISSUE_ONLY: ${{ tasks.parse.values.number }}
