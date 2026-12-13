@@ -16,6 +16,7 @@
     { "repo": "strawberry-graphql/strawberry", "number": 4743, "why": "Not blocking: schema descriptions as docstrings (sdk-python-linear#150)" },
     { "repo": "strawberry-graphql/strawberry", "number": 4741, "why": "Not blocking: custom scalar -> Python type mapping; already fixed in 0.337.1, close-only watch" },
     { "repo": "entireio/cli", "number": 3186, "why": "BYOK inference keys (incl. Fireworks) for Entire trail runners; we filed this and want to know when it closes" },
-    { "repo": "aochagavia/krossover", "number": 10, "why": "Needed for one of Elvis's projects; notify via Slack when it closes" }
+    { "repo": "aochagavia/krossover", "number": 10, "why": "Needed for one of Elvis's projects; notify via Slack when it closes" },
+    { "repo": "resend/resend-openapi", "number": 156, "why": "Add an assignee field to Update Thread (or an assign endpoint) for Inboxes; waiting on upstream" }
   ]
 }
