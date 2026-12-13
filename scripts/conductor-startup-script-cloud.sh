@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2312  # $(...) in assignments and rows: stage failures surface through the stages' own || returns and the summary, not by killing the script mid-row
 # The single Conductor workspace startup script: the sandbox CLIs agents
-# call directly (rwx + auth, infisical, resend, railway, hookdeck, wrangler, entire, uv) plus Python 3.13.
+# call directly (rwx + auth, infisical, resend, railway, hookdeck, sentry-cli, wrangler, entire, uv) plus Python 3.13.
 # Code-dev tooling (roborev, pytest, reflex, ruff, pyright, pyrefly, trunk)
 # is NOT installed here; it runs as RWX tasks (issue #185, see
 # skills/conductor-startup-script).
@@ -19,7 +19,7 @@
 #      the locked project references gtm-sdk/cli; no consumer path is assumed.
 #
 # Also: gtm-linear/gtm-attio (uv pip) after uv.
-# Stages: rwx (pinned, checksum-verified) -> infisical -> resend -> railway -> hookdeck -> hotdata -> wrangler (npm) -> entire
+# Stages: rwx (pinned, checksum-verified) -> infisical -> resend -> railway -> hookdeck -> sentry-cli -> hotdata -> wrangler (npm) -> entire
 # (with git-remote-entire, which git needs on PATH for entire:// remotes) ->
 # python3.13 installed ALONGSIDE 3.9 via dnf on AL2023 (SKIP elsewhere) ->
 # uv (pinned, checksum-verified) -> oz (pinned oz-stable .deb, unpacked without
@@ -27,7 +27,7 @@
 # recovery -> rwx auth (token validated BEFORE it is persisted, so a bad token
 # never overwrites a good one).
 #
-# Pins: RWX_PIN/INFISICAL_PIN/RESEND_PIN/RAILWAY_PIN/HOOKDECK_PIN/HOTDATA_PIN/WRANGLER_PIN/ENTIRE_PIN/OZ_PIN/UV_PIN and every sha256
+# Pins: RWX_PIN/INFISICAL_PIN/RESEND_PIN/RAILWAY_PIN/HOOKDECK_PIN/SENTRY_CLI_PIN/HOTDATA_PIN/WRANGLER_PIN/ENTIRE_PIN/OZ_PIN/UV_PIN and every sha256
 # are the single in-repo home of those constants; scripts/validate-pins.sh
 # checks them (uv is also cross-checked against envs/prebuilt and
 # envs/floxhub-provision). Bump: new pin + sha256s from the release's
@@ -629,6 +629,70 @@ hookdeck_install() {
   record PASS hookdeck "v${HOOKDECK_PIN} (${path})"
 }
 
+# --- sentry-cli -------------------------------------------------------------
+# Pinned release binary (the asset is the bare executable), fail-closed sha256
+# from the GitHub release asset digests. Reuse-if-present. Auth is the
+# SENTRY_AUTH_TOKEN env var, which sentry-cli reads itself; it is never read,
+# written or printed here. Org: pass --org or set SENTRY_ORG=sanhedrin-tech.
+# Bump runbook: new pin + sha256s from
+# `gh release view <pin> -R getsentry/sentry-cli --json assets` (tag has no "v").
+SENTRY_CLI_PIN="3.8.4"
+
+sentry_cli_install() {
+  if [[ -z "${SENTRY_AUTH_TOKEN:-}" ]]; then
+    record WARN sentry-cli-auth "SENTRY_AUTH_TOKEN not set: sentry-cli will be unauthenticated"
+  fi
+  if command -v sentry-cli >/dev/null 2>&1; then
+    record PASS sentry-cli "reused $(command -v sentry-cli) ($(sentry-cli --version 2>&1 | head -1 || true))"
+    return 0
+  fi
+  local target sha256
+  case "$(uname -s)-$(uname -m)" in
+  Linux-x86_64)
+    target="Linux-x86_64"
+    sha256="a5adb21837465fad4ac0b12648d2f8b82456cd55f2a80c293f6a342ee8b51374"
+    ;;
+  Linux-aarch64)
+    target="Linux-aarch64"
+    sha256="9a0f5ac9a5366e7d96ba96c5bcc9af77d5680f54ebda6cf97cf130947de4e10b"
+    ;;
+  Darwin-arm64)
+    target="Darwin-arm64"
+    sha256="fb14923cff95ee5192459e56169b1278bcea575817702b549d3f9c34c25e09f4"
+    ;;
+  Darwin-x86_64)
+    target="Darwin-x86_64"
+    sha256="11689b71943f38ea669d53b539a6ce863eff21605e52243deca164893c04ed75"
+    ;;
+  *)
+    log "error: no pinned sentry-cli asset for $(uname -s)-$(uname -m)"
+    return 1
+    ;;
+  esac
+  local dir="${WORK}/sentry-cli"
+  mkdir -p "${dir}"
+  if ! curl -fsSLo "${dir}/sentry-cli" "https://github.com/getsentry/sentry-cli/releases/download/${SENTRY_CLI_PIN}/sentry-cli-${target}"; then
+    return 1
+  fi
+  if ! checksum_verify "${sha256}" "${dir}/sentry-cli"; then
+    return 1
+  fi
+  chmod +x "${dir}/sentry-cli"
+  local path
+  path="$(install_bin "${dir}/sentry-cli" sentry-cli || true)"
+  if [[ -z "${path}" ]]; then
+    log "error: could not place the sentry-cli binary in a bin directory"
+    return 1
+  fi
+  note_placement "${path}"
+  hash -r 2>/dev/null || true
+  if ! command -v sentry-cli >/dev/null 2>&1; then
+    log "error: sentry-cli installed at ${path} but not on PATH"
+    return 1
+  fi
+  record PASS sentry-cli "v${SENTRY_CLI_PIN} (${path})"
+}
+
 # --- hotdata ----------------------------------------------------------------
 # Pinned release tarball (the cargo-dist asset the official installer fetches,
 # https://hotdata.dev/install; docs https://www.hotdata.dev/docs/cli-reference),
@@ -1211,6 +1275,7 @@ if infisical_install; then :; else record FAIL infisical "provisioning failed �
 if resend_install; then :; else record FAIL resend "provisioning failed — see messages above"; FAILED=1; fi
 if railway_install; then :; else record FAIL railway "provisioning failed — see messages above"; FAILED=1; fi
 if hookdeck_install; then :; else record FAIL hookdeck "provisioning failed — see messages above"; FAILED=1; fi
+if sentry_cli_install; then :; else record FAIL sentry-cli "provisioning failed — see messages above"; FAILED=1; fi
 if hotdata_install; then :; else record FAIL hotdata "provisioning failed — see messages above"; FAILED=1; fi
 if wrangler_install; then :; else record FAIL wrangler "provisioning failed — see messages above"; FAILED=1; fi
 # entire: operator-driven `entire enable` is never run here (a per-repo decision).

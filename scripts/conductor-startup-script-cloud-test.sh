@@ -16,7 +16,7 @@
 #   - prerequisite gate: the image has no tar, so RUN 1 exercises
 #     ensure_archive_tools (dnf-installs tar/gzip as non-root via sudo); RUN 2
 #     covers its already-present short-circuit
-#   - RUN 1: fresh run, no RWX_ACCESS_TOKEN: rwx, infisical, resend, railway, hookdeck,
+#   - RUN 1: fresh run, no RWX_ACCESS_TOKEN: rwx, infisical, resend, railway, hookdeck, sentry-cli,
 #     wrangler, entire (+ git-remote-entire), uv and python3.13 resolve under /usr/local/bin at
 #     their pins, /usr/bin/python3 stays 3.9, dnf still works, the no-token WARN
 #     row is present, and there are no FAIL rows. Dropped stages (roborev, pi,
@@ -103,7 +103,7 @@ case "${RUN1_OUTPUT}" in
 *" | FAIL |"*) fail "fresh run recorded FAIL row(s)" ;;
 esac
 case "${RUN1_OUTPUT}" in *"RWX_ACCESS_TOKEN not set"*) ;; *) fail "fresh run missing the no-token WARN row" ;; esac
-for stage in rwx infisical resend railway hookdeck hotdata wrangler entire oz python3.13 uv; do
+for stage in rwx infisical resend railway hookdeck sentry-cli hotdata wrangler entire oz python3.13 uv; do
   case "${RUN1_OUTPUT}" in *" ${stage} | PASS |"*) ;; *) fail "fresh run missing a PASS row for ${stage}" ;; esac
 done
 for gone in roborev pi pytools python3.11; do
@@ -141,6 +141,10 @@ su - sandbox-user -c "
   at_local_bin hookdeck
   out=\"\$(hookdeck version 2>&1)\" || true
   printf '%s' \"\${out}\" | grep -q \"\$(pin HOOKDECK_PIN)\" || fail \"hookdeck does not report the pin: \${out}\"
+
+  at_local_bin sentry-cli
+  out=\"\$(sentry-cli --version 2>&1)\" || true
+  printf '%s' \"\${out}\" | grep -q \"\$(pin SENTRY_CLI_PIN)\" || fail \"sentry-cli does not report the pin: \${out}\"
 
   at_local_bin hotdata
   out=\"\$(hotdata --version 2>&1)\" || true
