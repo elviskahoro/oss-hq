@@ -27,7 +27,7 @@ def parse(ts):
 
 
 AUTHOR = "elviskahoro"
-OWNERS = ("elviskahoro", "SanhedrinTech", "Marchili")
+OWNERS = ("elviskahoro", "Marchili")
 BLOCKED_LABEL = "status::blocked-external"
 UPSTREAM = re.compile(
     r"^Upstream:\s*https://github\.com/([\w.-]+/[\w.-]+)/(?:issues|pull)/(\d+)",
