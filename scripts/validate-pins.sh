@@ -153,6 +153,20 @@ else
   fail "hookdeck sha256" "expected 4 valid platform hashes, got ${HOOKDECK_N}"
 fi
 
+# 6d2. SENTRY_CLI_PIN + its four per-platform sha256s.
+SENTRY_VALUE="$(sed -n 's/^SENTRY_CLI_PIN="\([^"]*\)".*/\1/p' "${STARTUP}")"
+if [[ "${SENTRY_VALUE}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  pass "SENTRY_CLI_PIN" "exact pin ${SENTRY_VALUE}"
+else
+  fail "SENTRY_CLI_PIN" "missing or not an exact x.y.z pin: ${SENTRY_VALUE:-<missing>}"
+fi
+SENTRY_N="$(awk '/^sentry_cli_install\(\)/,/^}$/' "${STARTUP}" | grep -cE '^ *sha256="[0-9a-f]{64}"' || true)"
+if [[ "${SENTRY_N}" == 4 ]]; then
+  pass "sentry-cli sha256" "4 platform hashes, all 64-char hex"
+else
+  fail "sentry-cli sha256" "expected 4 valid platform hashes, got ${SENTRY_N}"
+fi
+
 # 6e. HOTDATA_PIN + its four per-platform sha256s.
 HOTDATA_VALUE="$(sed -n 's/^HOTDATA_PIN="\([^"]*\)".*/\1/p' "${STARTUP}")"
 if [[ "${HOTDATA_VALUE}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
