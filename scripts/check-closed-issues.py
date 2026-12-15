@@ -8,8 +8,8 @@ Watched items are the union of:
   3. every "Upstream: <issue or PR URL>" line in an open issue of ours labeled
      status::blocked-external.
 When SLACK_BOT_TOKEN and SLACK_CHANNEL are set, closed items (with links) and lookup errors are
-posted to Slack, and the exit code is 1 only for lookup errors (or a failed
-post). Without it, exits 1 when any item closed or a lookup failed (so RWX's
+posted to Slack, and the exit code is 1 only if the post itself fails (lookup
+errors and deleted items are reported in Slack, not as a failed run). Without it, exits 1 when any item closed or a lookup failed (so RWX's
 run-result notification fires); exits 0 otherwise.  GITHUB_TOKEN is optional,
 but without it private repos are invisible and the rate limit is low.
 """
@@ -18,6 +18,7 @@ import os
 import re
 import sys
 import urllib.parse
+import urllib.error
 import urllib.request
 from datetime import datetime
 
@@ -49,8 +50,11 @@ def fetch(repo, number):
     return get(f"repos/{repo}/issues/{number}")
 
 
-def slack_text(hits, errors):
+def slack_text(hits, errors, gone=()):
     lines = []
+    if gone:
+        lines.append(f"*{len(gone)} watched item(s) deleted or moved (remove from watched-issues.json)*")
+        lines += [f"• {g}" for g in gone]
     if hits:
         lines.append(f"*{len(hits)} watched item(s) closed*")
         lines += [f"• {h}" for h in hits]
@@ -143,7 +147,7 @@ def main(argv):
         return 0
     items = json.load(open(argv[1]))["items"]
     since = parse(argv[2])
-    hits, errors = [], []
+    hits, errors, gone = [], [], []
     authored, blocked = [], []
     try:
         authored = [
@@ -161,6 +165,12 @@ def main(argv):
     for it in merge(items, blocked, authored):
         try:
             d = fetch(it["repo"], it["number"])
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                gone.append(f"{it['repo']}#{it['number']} returns 404 (deleted, moved or private); why watched: {it.get('why', '')}")
+            else:
+                errors.append(f"{it['repo']}#{it['number']}: {e}")
+            continue
         except Exception as e:  # keep checking the rest
             errors.append(f"{it['repo']}#{it['number']}: {e}")
             continue
@@ -170,18 +180,20 @@ def main(argv):
             hits.append(f"CLOSED {kind} {it['repo']}#{it['number']}: {d['title']} {d['html_url']}{why}")
         else:
             print(f"still {d['state']}: {it['repo']}#{it['number']}")
+    for g in gone:
+        print(f"GONE {g}")
     for e in errors:
         print(f"ERROR {e}")
     for h in hits:
         print(h)
     token, channel = os.environ.get("SLACK_BOT_TOKEN"), os.environ.get("SLACK_CHANNEL")
-    if token and channel and (hits or errors):
+    if token and channel and (hits or errors or gone):
         try:
-            post_slack(token, channel, slack_text(hits, errors))
+            post_slack(token, channel, slack_text(hits, errors, gone))
         except Exception as e:
             print(f"ERROR slack post failed: {e}")
             return 1
-        return 1 if errors else 0
+        return 0
     return 1 if hits or errors else 0
 
 
