@@ -1,7 +1,8 @@
 # Daily: report watched GitHub issues/PRs that closed in the last 24h.
 # ci/check_closed_issues.py (Dagger) runs the check and posts closed items, with links, to Slack
-# (secret SLACK_BOT_TOKEN). The run fails only on lookup errors, so the RWX "run result"
-# notification (cron runs that fail) now means "the check is broken", not "something closed".
+# (secret SLACK_BOT_TOKEN). Closed items, deleted items and lookup errors are all reported
+# in Slack and the run succeeds; it fails only when the check itself breaks (e.g. the Slack post fails),
+# so the RWX "run result" notification (failed cron runs) now means "the check is broken".
 # Watched: watched-issues.json, issues we filed in repos we do not own, and the
 # "Upstream:" links of our open status::blocked-external issues.
 # Secrets: GitHub App rwx-automation-elviskahoro (oss-hq-main vault), secret SLACK_BOT_TOKEN.
