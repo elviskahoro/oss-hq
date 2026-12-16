@@ -188,6 +188,13 @@ read too.
 | Run roborev reviews in RWX CI, or copy the pipeline to another repo | [`roborev-rwx`](skills/roborev-rwx/SKILL.md) |
 | Migrate a GitHub Actions workflow to RWX | [`migrate-from-gha`](skills/migrate-from-gha/SKILL.md) |
 | Review an RWX config migrated from GitHub Actions | [`review-gha-migration`](skills/review-gha-migration/SKILL.md) |
+| Review a PR locally and write structured feedback | [`review-pr-local`](skills/review-pr-local/SKILL.md) (from Warp) |
+| Triage an issue locally | [`triage-issue-local`](skills/triage-issue-local/SKILL.md) (from Warp) |
+| Check an issue for duplicates | [`dedupe-issue-local`](skills/dedupe-issue-local/SKILL.md) (from Warp) |
+| Draft a release changelog | [`changelog-draft`](skills/changelog-draft/SKILL.md) (from Warp) |
+| Classify a PR for the changelog | [`classify-changelog-pr`](skills/classify-changelog-pr/SKILL.md) (from Warp) |
+| Add, promote, or remove a feature flag | [`add-feature-flag`](skills/add-feature-flag/SKILL.md), [`promote-feature`](skills/promote-feature/SKILL.md), [`remove-feature-flag`](skills/remove-feature-flag/SKILL.md) (from Warp) |
+| Add logging and error reporting | [`logging-and-error-reporting`](skills/logging-and-error-reporting/SKILL.md) (from Warp) |
 
 Research notes are in [`findings/`](findings/README.md), and
 [issue #16](https://github.com/elviskahoro/oss-hq/issues/16)
