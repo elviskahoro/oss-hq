@@ -26,6 +26,7 @@
     { "repo": "open-telemetry/otel-arrow", "number": 5158, "why": "Rust otap-dataflow rejects exemplar int_value dictionary; blocks flipping emit_metric_attrs for Rust (mojo-otel#4, oss-hq#287)" },
     { "repo": "open-telemetry/otel-arrow", "number": 5159, "why": "Rust otap-dataflow duplicates metadata across metrics; METRIC_ATTRS finding (mojo-otel#4, oss-hq#287)" },
     { "repo": "elviskahoro/mojo-otel", "number": 81, "why": "Follow-up: port OTAP e2e tests to Rust (mojo-otel#4, oss-hq#287)" },
-    { "repo": "elviskahoro/mojo-otel", "number": 82, "why": "PR adding the Rust e2e test for METRIC_ATTRS findings (mojo-otel#4, oss-hq#287)" }
+    { "repo": "elviskahoro/mojo-otel", "number": 82, "why": "PR adding the Rust e2e test for METRIC_ATTRS findings (mojo-otel#4, oss-hq#287)" },
+    { "repo": "open-telemetry/otel-arrow", "number": 5160, "why": "Our fix PR for otel-arrow#5158/#5159 (fork elviskahoro/otel-arrow@metrics-attrs-fixes); when merged and released, point mojo-otel scripts/build_dfe.sh back at upstream (mojo-otel#4)" }
   ]
 }
