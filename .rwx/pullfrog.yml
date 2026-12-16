@@ -15,12 +15,14 @@ on:
       init:
         pr: ${{ event.github.pull_request.number }}
         ref: ${{ event.git.sha }}
+        base-ref: ${{ event.github.pull_request.pull_request.base.sha }}
       status-checks:
         name: pullfrog-approval
   cli:
     init:
       pr: ""
       ref: main
+      base-ref: ""
 
 # capacity must be a literal number, so the code-review vault var
 # PULLFROG_POOL_CAPACITY picks between two pools: "5" selects the wide pool,
@@ -49,8 +51,28 @@ tasks:
       submodules: false
       preserve-git-dir: true
 
+  # Skip the review when the PR changes nothing but the files below (`**` then a
+  # negation; the last matching pattern wins). The task still
+  # succeeds, so the required "pullfrog-approval" status goes green.
+  - key: github-cli
+    call: github/install-cli 1.1.1
+
+  - key: reviewable-changes
+    if: ${{ init.base-ref != '' }}
+    use: github-cli
+    call: github/compare 1.2.0
+    with:
+      repository: elviskahoro/oss-hq
+      base-ref: ${{ init.base-ref }}
+      head-ref: ${{ init.ref }}
+      github-token: ${{ vaults['code-review'].github-apps.rwx-automation-elviskahoro.token }}
+      patterns: |
+        **
+        !watched-issues.json
+
   - key: pullfrog
     use: code
+    if: ${{ init.base-ref == '' || tasks.reviewable-changes.values.have-changes == 'true' }}
     # Always use the latest elviskahoro/pullfrog, do not pin an old version
     # (RWX only supports exact versions, so bump with `rwx packages update`;
     # pullfrog-fork-sync.yml also bumps it). Old pins let a run close a PR
