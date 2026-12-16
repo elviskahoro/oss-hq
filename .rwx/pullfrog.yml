@@ -51,8 +51,8 @@ tasks:
       submodules: false
       preserve-git-dir: true
 
-  # Skip the review when the PR changes nothing but the files below (a
-  # negated-only pattern list matches every other file). The task still
+  # Skip the review when the PR changes nothing but the files below (`**` then a
+  # negation; the last matching pattern wins). The task still
   # succeeds, so the required "pullfrog-approval" status goes green.
   - key: github-cli
     call: github/install-cli 1.1.1
@@ -67,6 +67,7 @@ tasks:
       head-ref: ${{ init.ref }}
       github-token: ${{ vaults['code-review'].github-apps.rwx-automation-elviskahoro.token }}
       patterns: |
+        **
         !watched-issues.json
 
   - key: pullfrog
