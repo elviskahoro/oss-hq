@@ -20,6 +20,8 @@
     { "repo": "resend/resend-openapi", "number": 156, "why": "Add an assignee field to Update Thread (or an assign endpoint) for Inboxes; waiting on upstream" },
     { "repo": "elviskahoro/mojo-otel", "number": 5, "why": "OTAP AnyValue type-code spec inconsistency; closes once upstream otel-arrow#5004/#5129 land and docs/decisions.md is updated" },
     { "repo": "open-telemetry/otel-arrow", "number": 5004, "why": "OTAP AnyValue type codes conflict in otap-spec.md; filed from mojo-otel#5 (tracked by oss-hq#278); update mojo-otel docs/decisions.md when it closes" },
-    { "repo": "open-telemetry/otel-arrow", "number": 5129, "why": "Our PR aligning OTAP attribute type codes in 5.4 with 5.5.1 (fixes #5004); see oss-hq#278" }
+    { "repo": "open-telemetry/otel-arrow", "number": 5129, "why": "Our PR aligning OTAP attribute type codes in 5.4 with 5.5.1 (fixes #5004); see oss-hq#278" },
+    { "repo": "open-telemetry/otel-arrow", "number": 5005, "why": "Go receiver rejects METRIC_ATTRS (RelatedDataFrom unknown payload type); flip mojo-otel emit_metric_attrs default when fixed (mojo-otel#4)" },
+    { "repo": "elviskahoro/mojo-otel", "number": 4, "why": "emit_metric_attrs off by default until otel-arrow#5005 is fixed; re-test on newer collectors" }
   ]
 }
