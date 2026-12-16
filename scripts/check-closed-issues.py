@@ -42,8 +42,15 @@ def get(path):
     if token:
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(f"https://api.github.com/{path}", headers=headers)
-    with urllib.request.urlopen(req, timeout=30) as r:
-        return json.load(r)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.load(r)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            raise  # callers distinguish a missing issue
+        detail = e.read().decode("utf-8", "replace")[:300]
+        e.msg = f"{e.msg}: {detail}"
+        raise
 
 
 def fetch(repo, number):
