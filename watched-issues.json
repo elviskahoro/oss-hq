@@ -22,6 +22,10 @@
     { "repo": "open-telemetry/otel-arrow", "number": 5004, "why": "OTAP AnyValue type codes conflict in otap-spec.md; filed from mojo-otel#5 (tracked by oss-hq#278); update mojo-otel docs/decisions.md when it closes" },
     { "repo": "open-telemetry/otel-arrow", "number": 5129, "why": "Our PR aligning OTAP attribute type codes in 5.4 with 5.5.1 (fixes #5004); see oss-hq#278" },
     { "repo": "open-telemetry/otel-arrow", "number": 5005, "why": "Go receiver rejects METRIC_ATTRS (RelatedDataFrom unknown payload type); flip mojo-otel emit_metric_attrs default when fixed (mojo-otel#4)" },
-    { "repo": "elviskahoro/mojo-otel", "number": 4, "why": "emit_metric_attrs off by default until otel-arrow#5005 is fixed; re-test on newer collectors" }
+    { "repo": "elviskahoro/mojo-otel", "number": 4, "why": "emit_metric_attrs off by default until otel-arrow#5005 is fixed; re-test on newer collectors" },
+    { "repo": "open-telemetry/otel-arrow", "number": 5158, "why": "Rust otap-dataflow rejects exemplar int_value dictionary; blocks flipping emit_metric_attrs for Rust (mojo-otel#4, oss-hq#287)" },
+    { "repo": "open-telemetry/otel-arrow", "number": 5159, "why": "Rust otap-dataflow duplicates metadata across metrics; METRIC_ATTRS finding (mojo-otel#4, oss-hq#287)" },
+    { "repo": "elviskahoro/mojo-otel", "number": 81, "why": "Follow-up: port OTAP e2e tests to Rust (mojo-otel#4, oss-hq#287)" },
+    { "repo": "elviskahoro/mojo-otel", "number": 82, "why": "PR adding the Rust e2e test for METRIC_ATTRS findings (mojo-otel#4, oss-hq#287)" }
   ]
 }
