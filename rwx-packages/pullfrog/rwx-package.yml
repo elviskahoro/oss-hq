@@ -2,7 +2,7 @@
 # .rwx/pullfrog.yml, which owns the trigger, status check and concurrency pools.
 package:
   name: elviskahoro/pullfrog
-  version: 2.1.5
+  version: 2.1.6
   description: Review a pull request with Pullfrog via the Vercel AI Gateway, using the first healthy model of an ordered list (fallback only when a model is down) and fail unless the structured verdict approves it.
   source_code_url: https://github.com/elviskahoro/oss-hq/tree/main/rwx-packages/pullfrog
   issue_tracker_url: https://github.com/elviskahoro/oss-hq/issues
@@ -58,10 +58,10 @@ tasks:
     use: [package.use, node, pullfrog-build]
     cache: false
     timeout: 45m
-    # The default 8 GB runner was OOM-killed (exit 137) reviewing a PR.
+    # 8 GB and then 16 GB runners were OOM-killed (exit 137) reviewing PRs (linear-inbox#639).
     runner:
       cpus: 4
-      memory: 16gb
+      memory: 32gb
     env:
       PR: ${{ params.pr }}
       PULLFROG_VERSION: "0.1.167"
