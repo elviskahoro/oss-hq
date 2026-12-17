@@ -1,23 +1,107 @@
 {
-  "version": 1,
   "skills": {
+    "address-findings": {
+      "commit": "e0cb36e41fca79d44a1a8a4dfa5b883530be5d7a",
+      "computedHash": "6d3919eaf0345ba29547e4e8f7767d877228d3368011fb0cd63340f29fb68d06",
+      "skillPath": "skills/address-findings/SKILL.md",
+      "source": "entireio/skills",
+      "sourceType": "github"
+    },
+    "explain": {
+      "commit": "e0cb36e41fca79d44a1a8a4dfa5b883530be5d7a",
+      "computedHash": "9730c6ed5b5102348e978f7fe86dbc4ad27e3851e408e4718f38b7b0e74b1fe2",
+      "skillPath": "skills/explain/SKILL.md",
+      "source": "entireio/skills",
+      "sourceType": "github"
+    },
     "migrate-from-gha": {
-      "source": "rwx-cloud/skills",
-      "sourceType": "github",
+      "computedHash": "5ed703ffab53e2b26eae09c58a87c82a490ea9ab50c02afb3709090272cf95b1",
       "skillPath": "plugins/rwx/skills/migrate-from-gha/SKILL.md",
-      "computedHash": "8e9a90cb54e3c4488977898a237311a0577aac05f806b40aaae33012e86a6ce7"
+      "source": "rwx-cloud/skills",
+      "sourceType": "github"
+    },
+    "recall": {
+      "commit": "e0cb36e41fca79d44a1a8a4dfa5b883530be5d7a",
+      "computedHash": "c911b6c95e223041d106cb402b3c3d891e84a71375871d7691486b0d9a17d5f2",
+      "skillPath": "skills/recall/SKILL.md",
+      "source": "entireio/skills",
+      "sourceType": "github"
+    },
+    "replay": {
+      "commit": "e0cb36e41fca79d44a1a8a4dfa5b883530be5d7a",
+      "computedHash": "57b4134c9d89279f2ae8b27a3854b629a722328f84d7e9d58c517fd8b861ec3c",
+      "skillPath": "skills/replay/SKILL.md",
+      "source": "entireio/skills",
+      "sourceType": "github"
+    },
+    "review": {
+      "commit": "e0cb36e41fca79d44a1a8a4dfa5b883530be5d7a",
+      "computedHash": "ee3ebf06d17fb682cddaae21ccc2b16f7103cf66c26b3f59ad062423e304e3f9",
+      "skillPath": "skills/review/SKILL.md",
+      "source": "entireio/skills",
+      "sourceType": "github"
     },
     "review-gha-migration": {
-      "source": "rwx-cloud/skills",
-      "sourceType": "github",
+      "computedHash": "a8e1388125ff02476149b73c767eaccb35941479f89bb6a222ed64d552511744",
       "skillPath": "plugins/rwx/skills/review-gha-migration/SKILL.md",
-      "computedHash": "5993808c784ea1305224dcc991378e28cc0063efe665410d8ce4c3729ac5f6d2"
+      "source": "rwx-cloud/skills",
+      "sourceType": "github"
     },
     "rwx": {
-      "source": "rwx-cloud/skills",
-      "sourceType": "github",
+      "computedHash": "e6087fac23576c534c48f66ff161fc15e44bafc94984cfaa42567e11805e523d",
       "skillPath": "plugins/rwx/skills/rwx/SKILL.md",
-      "computedHash": "60fdf4f90c141805f44c188e61608981929755fc2ac74c2dd78f00b88c854251"
+      "source": "rwx-cloud/skills",
+      "sourceType": "github"
+    },
+    "search": {
+      "commit": "e0cb36e41fca79d44a1a8a4dfa5b883530be5d7a",
+      "computedHash": "a4481758384af9fc723335de9bac17751cf231dbde5a5507379c7df09582adaf",
+      "skillPath": "skills/search/SKILL.md",
+      "source": "entireio/skills",
+      "sourceType": "github"
+    },
+    "session-crosslink": {
+      "commit": "e0cb36e41fca79d44a1a8a4dfa5b883530be5d7a",
+      "computedHash": "9445309b4dcb2f84d29b7a82fc1680b1ba4324ceab844c4811525fa9710e6429",
+      "skillPath": "skills/session-crosslink/SKILL.md",
+      "source": "entireio/skills",
+      "sourceType": "github"
+    },
+    "session-handoff": {
+      "commit": "e0cb36e41fca79d44a1a8a4dfa5b883530be5d7a",
+      "computedHash": "2018d61b8ebec9d83be7b818ad74aade4fa98a5362ac5764fadb627dc9615dcc",
+      "skillPath": "skills/session-handoff/SKILL.md",
+      "source": "entireio/skills",
+      "sourceType": "github"
+    },
+    "session-to-skill": {
+      "commit": "e0cb36e41fca79d44a1a8a4dfa5b883530be5d7a",
+      "computedHash": "337f6b355d68fad25d592f281cfa88cc820d0107cdab62c8f65419b31cff7c14",
+      "skillPath": "skills/session-to-skill/SKILL.md",
+      "source": "entireio/skills",
+      "sourceType": "github"
+    },
+    "teach": {
+      "commit": "e0cb36e41fca79d44a1a8a4dfa5b883530be5d7a",
+      "computedHash": "52814972cb87f8365f3fbd85d78b5b9999b552d9aa4c16e81ff498a2602adf22",
+      "skillPath": "skills/teach/SKILL.md",
+      "source": "entireio/skills",
+      "sourceType": "github"
+    },
+    "using-entire": {
+      "commit": "e0cb36e41fca79d44a1a8a4dfa5b883530be5d7a",
+      "computedHash": "34e2cbf126f3221682113bfa4543cd7ef67246c833997bd12fa4d49a7aa4fea0",
+      "skillPath": "skills/using-entire/SKILL.md",
+      "source": "entireio/skills",
+      "sourceType": "github"
+    },
+    "what-happened": {
+      "commit": "e0cb36e41fca79d44a1a8a4dfa5b883530be5d7a",
+      "computedHash": "1fa6c04432df5b369616090d68e935fddba9da5af9bc832a722b3d7596feb56d",
+      "skillPath": "skills/what-happened/SKILL.md",
+      "source": "entireio/skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
