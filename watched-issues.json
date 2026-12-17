@@ -44,6 +44,7 @@
     { "repo": "hotdata-dev/cli", "number": 385, "why": "Filed by us; hotdata-dev tracker (ClickStack#1)" },
     { "repo": "hotdata-dev/cli", "number": 383, "why": "Filed by us; hotdata-dev tracker" },
     { "repo": "hotdata-dev/hotdata-dlt-destination", "number": 55, "why": "Filed by us; hotdata-dev tracker" },
-    { "repo": "hotdata-dev/hotdata-ibis", "number": 18, "why": "Filed by us; hotdata-dev tracker" }
+    { "repo": "hotdata-dev/hotdata-ibis", "number": 18, "why": "Filed by us; hotdata-dev tracker" },
+    { "repo": "rwx-cloud/rwx", "number": 761, "why": "Filed by us; observability docs list task.otel.trace-id/span-id but RWX rejects them; restore the OTEL_TRACE_ID/OTEL_SPAN_ID env in ClickStack .rwx/notification-log.yml when fixed" }
   ]
 }
