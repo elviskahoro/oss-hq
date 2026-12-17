@@ -187,6 +187,7 @@ read too.
 | Check whether a GitHub issue is already being worked on, or claim it | [`github-issue-claims`](skills/github-issue-claims/SKILL.md) (adopt in other repos: [`AGENT-LABELS.md`](AGENT-LABELS.md)) |
 | Run roborev reviews in RWX CI, or copy the pipeline to another repo | [`roborev-rwx`](skills/roborev-rwx/SKILL.md) |
 | Run Entire self-hosted Trail Agents on RWX | [`entire-agents-rwx`](skills/entire-agents-rwx/SKILL.md) |
+| Build, test or review DBOS durable objects (long-lived stateful entities on Postgres) | [`dbos-durable-objects`](skills/dbos-durable-objects/SKILL.md) |
 | Migrate a GitHub Actions workflow to RWX | [`migrate-from-gha`](skills/migrate-from-gha/SKILL.md) |
 | Review an RWX config migrated from GitHub Actions | [`review-gha-migration`](skills/review-gha-migration/SKILL.md) |
 | Review a PR locally and write structured feedback | [`review-pr-local`](skills/review-pr-local/SKILL.md) (from Warp) |
