@@ -67,7 +67,7 @@ Pins live in the script's pins block. Always read the current values there, neve
 - hotdata: `HOTDATA_PIN` plus per-platform sha256s from the release asset digests (`gh release view v<pin> -R hotdata-dev/hotdata-cli --json assets`); `validate-pins.sh` checks the shape. Install docs: https://www.hotdata.dev/docs/cli-reference.
 - roborev's pin lives in `.rwx/roborev.yml` and must match the two Flox manifests (`validate-pins.sh`).
 - A working uv is reused as-is on re-runs, so a `UV_PIN` bump applies to fresh installs.
-- Entire: `ENTIRE_PIN` plus a per-platform `ENTIRE_SHA256_*` constant for each platform. The re-pin runbook is in the pins block.
+- Entire: not pinned. The latest release is resolved at install time and verified against its `checksums.txt`; an older installed `entire` is upgraded. `ENTIRE_PIN` is only the fallback when the lookup fails (summary shows WARN); bump it occasionally. `ENTIRE_NO_AUTO_UPDATE=1` is set for the stage.
 
 ## Deferred stages (issue #40): proven, not wired in yet
 
