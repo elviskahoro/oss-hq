@@ -1142,7 +1142,7 @@ beacon_install() {
   fi
   if command -v beacon >/dev/null 2>&1; then
     local have
-    have="$(beacon version 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
+    have="$(timeout 10 beacon version </dev/null 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
     if [[ -n "${have}" ]] && version_ge "${have}" "${want}"; then
       record PASS beacon "reused $(command -v beacon) (v${have})"
       return 0
@@ -1152,7 +1152,7 @@ beacon_install() {
   local base="https://github.com/asymptote-labs/agent-beacon/releases/download/v${want}"
   local dir="${WORK}/beacon" sha256 b
   mkdir -p "${dir}"
-  if ! curl -fsSLo "${dir}/checksums.txt" "${base}/checksums.txt"; then
+  if ! curl -fsSL --max-time 60 -o "${dir}/checksums.txt" "${base}/checksums.txt"; then
     record WARN beacon "could not download checksums.txt for v${want}; not installed"
     return 0
   fi
@@ -1161,7 +1161,7 @@ beacon_install() {
     record WARN beacon "no valid sha256 for ${asset}; not installed"
     return 0
   fi
-  if ! curl -fsSLo "${dir}/${asset}" "${base}/${asset}" || ! checksum_verify "${sha256}" "${dir}/${asset}"; then
+  if ! curl -fsSL --max-time 120 -o "${dir}/${asset}" "${base}/${asset}" || ! checksum_verify "${sha256}" "${dir}/${asset}"; then
     record WARN beacon "download or checksum failed for ${asset}; not installed"
     return 0
   fi
@@ -1201,11 +1201,11 @@ beacon_setup() {
     record PASS beacon-setup "endpoint already installed"
     return 0
   fi
-  if ! beacon endpoint install --harness claude-code >/dev/null 2>&1; then
+  if ! timeout 60 beacon endpoint install --harness claude-code </dev/null >/dev/null 2>&1 3>&- 4>&-; then
     record WARN beacon-setup "beacon endpoint install failed; run beacon endpoint doctor"
     return 0
   fi
-  if beacon endpoint test-event >/dev/null 2>&1; then
+  if timeout 30 beacon endpoint test-event </dev/null >/dev/null 2>&1 3>&- 4>&-; then
     record PASS beacon-setup "local endpoint installed for claude-code; test event sent"
   else
     record WARN beacon-setup "endpoint installed but test-event failed; run beacon endpoint doctor"
