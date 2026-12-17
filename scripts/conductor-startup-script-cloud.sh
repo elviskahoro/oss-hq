@@ -27,7 +27,7 @@
 # recovery -> rwx auth (token validated BEFORE it is persisted, so a bad token
 # never overwrites a good one).
 #
-# Pins: RWX_PIN/INFISICAL_PIN/RESEND_PIN/RAILWAY_PIN/HOOKDECK_PIN/SENTRY_CLI_PIN/HOTDATA_PIN/WRANGLER_PIN/ENTIRE_PIN/OZ_PIN/UV_PIN and every sha256
+# Pins: RWX_PIN/INFISICAL_PIN/RESEND_PIN/RAILWAY_PIN/HOOKDECK_PIN/SENTRY_CLI_PIN/HOTDATA_PIN/WRANGLER_PIN/ENTIRE_PIN (fallback only)/OZ_PIN/UV_PIN and every sha256
 # are the single in-repo home of those constants; scripts/validate-pins.sh
 # checks them (uv is also cross-checked against envs/prebuilt and
 # envs/floxhub-provision). Bump: new pin + sha256s from the release's
@@ -254,85 +254,89 @@ rwx_install() {
 }
 
 # --- entire (Entire.io CLI) -------------------------------------------------
-# Pinned release tarball, fail-closed per-platform sha256. The tarball ships
-# two binaries plus README/LICENSE/completions: `entire` (the CLI itself) and
-# `git-remote-entire` (git's handler for `entire://` remotes — needed for
-# `entire repo clone` etc.). Per-tool pins section in the header (item below
-# `RWX_PIN`) covers ENTIRE_PIN + the per-platform ENTIRE_SHA256_* constants;
-# scripts/validate-pins.sh enforces both the x.y.z shape and the
-# constant-set/drift surface for them.
+# Always the latest stable release (issue #290): `entire project agent` and the
+# rest of the agents API change quickly, so a stale pin keeps breaking things.
+# The latest tag is resolved at install time from the GitHub releases API; the
+# tarball comes from install.entire.com (the CLI's own canonical CDN) and is
+# verified fail-closed against the checksums.txt published with that release.
+# That proves download integrity, not release trustworthiness.
 #
-# Download origin: install.entire.com is the canonical CDN the Entire CLI's
-# own install.sh script uses first (it's the published mirror that survives
-# GitHub outages — the README/install docs name it as primary; GitHub is the
-# documented fallback). Both URLs publish byte-identical tarballs with the
-# same sha256, so picking the CDN keeps the script pinned to the same artifact
-# the CLI's official installer would pin to. Pins update the same way as
-# rwx: new pin + hand-hashed per-platform sha256 (no checksum file
-# is published alongside the release).
+# ENTIRE_PIN is only the last-known-good FALLBACK, used when the latest lookup
+# fails (offline, GitHub outage, rate limit); the summary row is a WARN that
+# says so. There are no per-platform sha256 constants any more.
 #
-# Like the other tools in this script, this stage NEVER auto-runs
-# `entire enable`: that operator action is what writes .entire/settings.json
-# and installs agent hook files, and committing them is a per-repo decision
-# (skills/conductor-startup-script documents the workflow). All this stage does is make the
-# commands available so an operator can run `entire enable --agent <X>` (or
-# read-only queries like `entire checkpoint list`, `entire trail list`,
-# `entire review`) in any later shell.
-ENTIRE_PIN="0.12.1"
-# Per-platform sha256 of the entire_${platform}.tar.gz release artifact (the
-# install.entire.com CDN and the GitHub release tarball are byte-identical,
-# so either URL yields the same hash). Re-pin runbook in the header.
-ENTIRE_SHA256_LINUX_AMD64="15645d3c41cd91e3e3dc42f91a92f02739f57c3f31233236f8f4d7c7e2029ffc"
-ENTIRE_SHA256_LINUX_ARM64="371ad9a35665887bb8bff64b57cf358dfca649ceb75da545ba3f4d9ec5a4cac6"
-ENTIRE_SHA256_DARWIN_AMD64="c7adf5a3e91320c81685eb3491f8a91d2551f36208ba6f82f6673a9c28ffd360"
-ENTIRE_SHA256_DARWIN_ARM64="77f1a9174fd9b503f0503e776f2fa1e913cda1eba2a37772d3a6b97ad67edfb1"
+# The tarball ships `entire` and `git-remote-entire` (git's handler for
+# `entire://` remotes). An installed entire older than the target version is
+# upgraded; a current one is reused.
+#
+# This stage NEVER auto-runs `entire enable` (a per-repo decision; see
+# skills/conductor-startup-script). ENTIRE_NO_AUTO_UPDATE=1 (v0.12.3+) stops
+# the CLI self-updating or prompting mid-session.
+ENTIRE_PIN="0.14.1"
+ENTIRE_RELEASES_API="${ENTIRE_RELEASES_API:-https://api.github.com/repos/entireio/cli/releases/latest}"
+
+# entire_latest_version: print x.y.z of the latest release, or fail.
+entire_latest_version() {
+  local tag
+  tag="$(curl -fsSL --max-time 20 "${ENTIRE_RELEASES_API}" 2>/dev/null |
+    sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"v\{0,1\}\([^"]*\)".*/\1/p' | head -1)"
+  [[ "${tag}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 1
+  printf '%s' "${tag}"
+}
+
+# version_ge <a> <b>: true when a >= b (x.y.z).
+version_ge() {
+  [[ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -1)" == "$2" ]]
+}
 
 entire_install() {
-  # Reuse requires BOTH binaries: this stage's contract is entire plus its
-  # git-remote-entire companion (entire:// remotes fail without it), so a
-  # pre-existing entire without the companion must fall through to the
-  # pinned install below instead of PASSing over a half install.
-  if command -v entire >/dev/null 2>&1 && command -v git-remote-entire >/dev/null 2>&1; then
-    record PASS entire "reused $(command -v entire) ($(entire version 2>&1 | head -1 || true))"
-    return 0
+  export ENTIRE_NO_AUTO_UPDATE=1
+  local want fallback=0
+  if ! want="$(entire_latest_version)"; then
+    want="${ENTIRE_PIN}"
+    fallback=1
+    log "warn: entire latest-release lookup failed; falling back to pin v${want}"
   fi
-  local platform asset sha256
+  # Reuse requires BOTH binaries and a version >= the target.
+  if command -v entire >/dev/null 2>&1 && command -v git-remote-entire >/dev/null 2>&1; then
+    local have
+    have="$(entire version 2>&1 | sed -n 's/^Entire CLI \([0-9][0-9.]*\).*/\1/p' | head -1)"
+    if [[ -n "${have}" ]] && version_ge "${have}" "${want}"; then
+      if [[ ${fallback} -eq 1 ]]; then
+        record WARN entire "latest lookup failed; reused $(command -v entire) (v${have} >= fallback pin v${want})"
+      else
+        record PASS entire "reused $(command -v entire) (v${have}, latest)"
+      fi
+      return 0
+    fi
+  fi
+  local platform asset
   case "$(uname -s)-$(uname -m)" in
-  Linux-x86_64)
-    platform="linux_amd64"
-    sha256="${ENTIRE_SHA256_LINUX_AMD64:-}"
-    ;;
-  Linux-aarch64)
-    platform="linux_arm64"
-    sha256="${ENTIRE_SHA256_LINUX_ARM64:-}"
-    ;;
-  Darwin-x86_64)
-    platform="darwin_amd64"
-    sha256="${ENTIRE_SHA256_DARWIN_AMD64:-}"
-    ;;
-  Darwin-arm64)
-    platform="darwin_arm64"
-    sha256="${ENTIRE_SHA256_DARWIN_ARM64:-}"
-    ;;
+  Linux-x86_64) platform="linux_amd64" ;;
+  Linux-aarch64) platform="linux_arm64" ;;
+  Darwin-x86_64) platform="darwin_amd64" ;;
+  Darwin-arm64) platform="darwin_arm64" ;;
   *)
-    log "error: no pinned entire asset for $(uname -s)-$(uname -m)"
+    log "error: no entire asset for $(uname -s)-$(uname -m)"
     return 1
     ;;
   esac
-  if [[ -z "${sha256}" ]]; then
-    log "error: missing pinned entire sha256 for ${platform} (set ENTIRE_SHA256_${platform^^} in the pins block)"
-    return 1
-  fi
   asset="entire_${platform}.tar.gz"
-  local url="https://install.entire.com/v${ENTIRE_PIN}/${asset}"
+  local base="https://install.entire.com/v${want}"
   local dir="${WORK}/entire"
   mkdir -p "${dir}"
-  if ! curl -fsSLo "${dir}/${asset}" "${url}"; then
+  curl -fsSLo "${dir}/checksums.txt" "${base}/checksums.txt" || return 1
+  local sha256
+  sha256="$(awk -v a="${asset}" '$2==a {print $1}' "${dir}/checksums.txt" | head -1)"
+  if ! [[ "${sha256}" =~ ^[0-9a-f]{64}$ ]]; then
+    log "error: no valid sha256 for ${asset} in v${want} checksums.txt"
     return 1
   fi
+  curl -fsSLo "${dir}/${asset}" "${base}/${asset}" || return 1
   if ! checksum_verify "${sha256}" "${dir}/${asset}"; then
     return 1
   fi
+
   if ! tar -xzf "${dir}/${asset}" -C "${dir}" ||
     [[ ! -x "${dir}/entire" ]] || [[ ! -x "${dir}/git-remote-entire" ]]; then
     log "error: entire tarball did not yield executable ./entire and ./git-remote-entire"
@@ -361,10 +365,14 @@ entire_install() {
   # resolving after the pinned install. Name that state instead of PASSing
   # a pinned-version row over a stale, shadowing binary.
   if [[ "${resolved_entire}" != "${entire_path}" || "${resolved_gre}" != "${gre_path}" ]]; then
-    record WARN entire "v${ENTIRE_PIN} installed (entire: ${entire_path}, git-remote-entire: ${gre_path}) but PATH resolves entire to ${resolved_entire} and git-remote-entire to ${resolved_gre} — remove the stale binary or reorder PATH if the pinned entire must run"
+    record WARN entire "v${want} installed (entire: ${entire_path}, git-remote-entire: ${gre_path}) but PATH resolves entire to ${resolved_entire} and git-remote-entire to ${resolved_gre} — remove the stale binary or reorder PATH if the new entire must run"
     return 0
   fi
-  record PASS entire "v${ENTIRE_PIN} (entire: ${entire_path}, git-remote-entire: ${gre_path})"
+  if [[ ${fallback} -eq 1 ]]; then
+    record WARN entire "latest lookup failed; installed fallback pin v${want} (entire: ${entire_path}, git-remote-entire: ${gre_path})"
+  else
+    record PASS entire "v${want} (latest) (entire: ${entire_path}, git-remote-entire: ${gre_path})"
+  fi
 }
 
 # --- uv ---------------------------------------------------------------------

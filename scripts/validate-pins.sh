@@ -8,7 +8,7 @@
 #   4. startup-script paste-safety (no triple-quotes / line-continuations)
 #   5. uv: UV_PIN == envs/prebuilt == envs/floxhub-provision uv.version
 #   6. RESEND_PIN exact x.y.z + hex-64 sha256s
-#   9. ENTIRE_PIN (issue #91): exactly x.y.z, like RESEND_PIN's shape. The four
+#   9. ENTIRE_PIN (issues #91, #290): fallback pin, exactly x.y.z. The four
 #      ENTIRE_SHA256_<platform> constants must all be present and hex-64; a
 #      missing constant makes the runtime install fail closed on that
 #      platform, so the CI check is presence-and-shape, not cross-check.
@@ -203,29 +203,21 @@ else
   fail "oz sha256" "expected >=2 valid platform hashes, got ${OZ_N} (bad=${OZ_BAD})"
 fi
 
-# 9. ENTIRE_PIN + ENTIRE_SHA256_* (issue #91). ENTIRE_PIN must be a
-# non-floating x.y.z, exactly like RESEND_PIN. The four per-platform SHA256
-# constants must each be present and a 64-char lowercase hex string — the
-# runtime install fails closed on any missing entry, so the CI check just
-# catches that case earlier, before a sandbox sees it. The tarball URL is
-# derived inline from ENTIRE_PIN (no separate constant to drift), so it
-# stays in sync by construction; no extra cross-check needed there.
+# 9. ENTIRE_PIN (issues #91, #290). entire installs the latest release at run
+# time; ENTIRE_PIN is only the last-known-good fallback and must be an exact
+# x.y.z. The per-platform ENTIRE_SHA256_* constants are gone (checksums come
+# from the release's checksums.txt), so they must not reappear.
 ENTIRE_PIN_VALUE="$(sed -n 's/^ENTIRE_PIN="\([^"]*\)".*/\1/p' "${STARTUP}")"
 if ! [[ "${ENTIRE_PIN_VALUE}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  fail "ENTIRE_PIN" "missing or not an exact x.y.z pin: ${ENTIRE_PIN_VALUE:-<missing>}"
+  fail "ENTIRE_PIN" "missing or not an exact x.y.z fallback pin: ${ENTIRE_PIN_VALUE:-<missing>}"
 else
-  pass "ENTIRE_PIN" "exact pin ${ENTIRE_PIN_VALUE}"
+  pass "ENTIRE_PIN" "exact fallback pin ${ENTIRE_PIN_VALUE}"
 fi
-for plat in LINUX_AMD64 LINUX_ARM64 DARWIN_AMD64 DARWIN_ARM64; do
-  hash_value="$(sed -n "s/^ENTIRE_SHA256_${plat}=\"\([0-9a-f]*\)\".*/\1/p" "${STARTUP}")"
-  if [[ -z "${hash_value}" ]]; then
-    fail "ENTIRE_SHA256_${plat}" "missing — required for issue #91's entire install on platform ${plat,,}"
-  elif ! [[ "${hash_value}" =~ ^[0-9a-f]{64}$ ]]; then
-    fail "ENTIRE_SHA256_${plat}" "not a 64-char lowercase hex sha256: ${hash_value}"
-  else
-    pass "ENTIRE_SHA256_${plat}" "pinned (${hash_value:0:12}...)"
-  fi
-done
+if grep -q '^ENTIRE_SHA256_' "${STARTUP}"; then
+  fail "ENTIRE_SHA256_*" "stale hardcoded entire sha256 constants (checksums.txt is used now)"
+else
+  pass "ENTIRE_SHA256_*" "none (verified against release checksums.txt)"
+fi
 
 if [[ ${FAILED} -ne 0 ]]; then
   log "pin validation FAILED"

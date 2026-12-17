@@ -157,7 +157,9 @@ su - sandbox-user -c "
 
   at_local_bin entire
   out=\"\$(entire version 2>&1)\" || true
-  printf '%s' \"\${out}\" | grep -q \"Entire CLI \$(pin ENTIRE_PIN)\" || fail \"entire does not report the pin: \${out}\"
+  ev=\"\$(printf '%s' \"\${out}\" | sed -n 's/^Entire CLI \\([0-9][0-9.]*\\).*/\\1/p' | head -1)\"
+  [ -n \"\${ev}\" ] || fail \"entire version unparseable: \${out}\"
+  [ \"\$(printf '%s\\n%s\\n' \"\${ev}\" \"\$(pin ENTIRE_PIN)\" | sort -V | head -1)\" = \"\$(pin ENTIRE_PIN)\" ] || fail \"entire \${ev} is older than the fallback pin: \${out}\"
   at_local_bin git-remote-entire
   git-remote-entire --help >/dev/null 2>&1 || fail \"git-remote-entire is not runnable\"
 
