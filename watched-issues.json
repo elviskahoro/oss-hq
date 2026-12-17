@@ -26,6 +26,24 @@
     { "repo": "open-telemetry/otel-arrow", "number": 5159, "why": "Rust otap-dataflow duplicates metadata across metrics; METRIC_ATTRS finding (mojo-otel#4, oss-hq#287)" },
     { "repo": "elviskahoro/mojo-otel", "number": 81, "why": "Follow-up: port OTAP e2e tests to Rust (mojo-otel#4, oss-hq#287)" },
     { "repo": "elviskahoro/mojo-otel", "number": 82, "why": "PR adding the Rust e2e test for METRIC_ATTRS findings (mojo-otel#4, oss-hq#287)" },
-    { "repo": "open-telemetry/otel-arrow", "number": 5160, "why": "Our fix PR for otel-arrow#5158/#5159 (fork elviskahoro/otel-arrow@metrics-attrs-fixes); when merged and released, point mojo-otel scripts/build_dfe.sh back at upstream (mojo-otel#4)" }
+    { "repo": "open-telemetry/otel-arrow", "number": 5160, "why": "Our fix PR for otel-arrow#5158/#5159 (fork elviskahoro/otel-arrow@metrics-attrs-fixes); when merged and released, point mojo-otel scripts/build_dfe.sh back at upstream (mojo-otel#4)" },
+    { "repo": "hotdata-dev/cli", "number": 410, "why": "Filed by us; hotdata-dev tracker" },
+    { "repo": "hotdata-dev/cli", "number": 409, "why": "Filed by us; hotdata-dev tracker" },
+    { "repo": "hotdata-dev/cli", "number": 408, "why": "Filed by us; hotdata-dev tracker" },
+    { "repo": "hotdata-dev/cli", "number": 396, "why": "Filed by us; hotdata-dev tracker (ClickStack#26)" },
+    { "repo": "hotdata-dev/cli", "number": 395, "why": "Filed by us; hotdata-dev tracker (ClickStack#24)" },
+    { "repo": "hotdata-dev/cli", "number": 394, "why": "Filed by us; hotdata-dev tracker (ClickStack#10)" },
+    { "repo": "hotdata-dev/cli", "number": 393, "why": "Filed by us; hotdata-dev tracker (ClickStack#9)" },
+    { "repo": "hotdata-dev/cli", "number": 392, "why": "Filed by us; hotdata-dev tracker (ClickStack#8)" },
+    { "repo": "hotdata-dev/cli", "number": 391, "why": "Filed by us; hotdata-dev tracker (ClickStack#7)" },
+    { "repo": "hotdata-dev/cli", "number": 390, "why": "Filed by us; hotdata-dev tracker (ClickStack#6)" },
+    { "repo": "hotdata-dev/cli", "number": 389, "why": "Filed by us; hotdata-dev tracker (ClickStack#5)" },
+    { "repo": "hotdata-dev/cli", "number": 388, "why": "Filed by us; hotdata-dev tracker (ClickStack#4)" },
+    { "repo": "hotdata-dev/cli", "number": 387, "why": "Filed by us; hotdata-dev tracker (ClickStack#3)" },
+    { "repo": "hotdata-dev/cli", "number": 386, "why": "Filed by us; hotdata-dev tracker (ClickStack#2)" },
+    { "repo": "hotdata-dev/cli", "number": 385, "why": "Filed by us; hotdata-dev tracker (ClickStack#1)" },
+    { "repo": "hotdata-dev/cli", "number": 383, "why": "Filed by us; hotdata-dev tracker" },
+    { "repo": "hotdata-dev/hotdata-dlt-destination", "number": 55, "why": "Filed by us; hotdata-dev tracker" },
+    { "repo": "hotdata-dev/hotdata-ibis", "number": 18, "why": "Filed by us; hotdata-dev tracker" }
   ]
 }
