@@ -1058,6 +1058,55 @@ rwx_auth() {
   return 0
 }
 
+# --- entire auth ----------------------------------------------------------------
+# Sandboxes have no OS keyring, so use the file token store. The sandbox injects
+# only ENTIRE_TOKEN_<OWNER>; map the repo owner's one to ENTIRE_TOKEN. Persist
+# both for later shells in a 0600 file sourced from ~/.bashrc. Never printed.
+entire_auth() {
+  if ! command -v entire >/dev/null 2>&1; then
+    record SKIP entire-auth "entire not installed"
+    return 0
+  fi
+  export ENTIRE_TOKEN_STORE=file
+  if [[ -z "${ENTIRE_TOKEN:-}" ]]; then
+    local owner_url owner owner_token
+    owner_url="$(git remote get-url origin 2>/dev/null || true)"
+    owner="$(printf '%s' "${owner_url}" | sed -E 's#.*[:/]([^/]+)/[^/]+$#\1#' | tr 'a-z-' 'A-Z_')"
+    if [[ -n "${owner}" ]]; then
+      owner_token="$(printenv "ENTIRE_TOKEN_${owner}" || true)"
+      if [[ -n "${owner_token}" ]]; then
+        export ENTIRE_TOKEN="${owner_token}"
+      fi
+    fi
+  fi
+  if [[ -z "${ENTIRE_TOKEN:-}" ]]; then
+    if entire auth status >/dev/null 2>&1; then
+      record PASS entire-auth "no ENTIRE_TOKEN, but an existing file-store login validated"
+    else
+      record WARN entire-auth "ENTIRE_TOKEN not set — set ENTIRE_TOKEN_<OWNER> in Conductor environment variables, or see skills/entire-device-login"
+    fi
+    return 0
+  fi
+  if ! entire auth status >/dev/null 2>&1; then
+    record WARN entire-auth "ENTIRE_TOKEN rejected — entire auth status failed (expired? tokens last 8h)"
+    return 0
+  fi
+  local envfile="${HOME}/.config/entire/env" tmp
+  mkdir -p "${HOME}/.config/entire"
+  tmp="$(mktemp "${envfile}.XXXXXX")"
+  if (umask 077; printf 'export ENTIRE_TOKEN_STORE=file\nexport ENTIRE_TOKEN=%s\n' "${ENTIRE_TOKEN}" > "${tmp}") &&
+    mv -f "${tmp}" "${envfile}"; then
+    # shellcheck disable=SC2016 # expanded by the login shell, not here
+    local line='[ -f "$HOME/.config/entire/env" ] && . "$HOME/.config/entire/env"'
+    grep -qxF "${line}" "${HOME}/.bashrc" 2>/dev/null || printf '%s\n' "${line}" >> "${HOME}/.bashrc"
+    record PASS entire-auth "ENTIRE_TOKEN validated; persisted to ${envfile} (sourced from ~/.bashrc)"
+  else
+    rm -f "${tmp}"
+    record WARN entire-auth "ENTIRE_TOKEN valid but could not be persisted"
+  fi
+  return 0
+}
+
 # --- gtm CLIs -----------------------------------------------------------------
 # Mirrors the Warp/Oz setup script. gtm-linear/gtm-attio come from PyPI via uv
 # into the system python. They are floors, not exact pins, so unlike the
@@ -1286,8 +1335,9 @@ if hookdeck_install; then :; else record FAIL hookdeck "provisioning failed — 
 if sentry_cli_install; then :; else record FAIL sentry-cli "provisioning failed — see messages above"; FAILED=1; fi
 if hotdata_install; then :; else record FAIL hotdata "provisioning failed — see messages above"; FAILED=1; fi
 if wrangler_install; then :; else record FAIL wrangler "provisioning failed — see messages above"; FAILED=1; fi
-# entire: operator-driven `entire enable` is never run here (a per-repo decision).
+# entire: operator-driven `entire enable` is never run here (a per-repo decision); entire_auth below only logs in.
 if entire_install; then :; else record FAIL entire "provisioning failed — see messages above"; FAILED=1; fi
+entire_auth
 if python313_stage; then :; else record FAIL python3.13 "provisioning failed — see messages above"; FAILED=1; fi
 if uv_install; then :; else record FAIL uv "provisioning failed — see messages above"; FAILED=1; fi
 if oz_install; then :; else record FAIL oz "provisioning failed — see messages above"; FAILED=1; fi

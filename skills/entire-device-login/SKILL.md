@@ -9,6 +9,8 @@ Sandboxes have no OS keyring, so a plain `entire login --device` can be approved
 
 The token lands in `~/.config/entire/tokens.json` (0600), outside the repo. Never copy it into the working tree. The login lasts about 29 days and survives only while the sandbox keeps its files.
 
+Cloud workspaces started from the startup script already authenticate when `ENTIRE_TOKEN_<OWNER>` is injected (the `entire-auth` stage); use device login only when that is absent or rejected.
+
 If a short-lived token is enough, skip all this: run `entire auth token` on the user's own machine and set the output as `ENTIRE_TOKEN` (valid 8 hours).
 
 ## Steps

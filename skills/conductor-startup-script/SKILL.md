@@ -46,7 +46,7 @@ Also in this repo: `.conductor/settings.toml` calls the script with no flags; `S
 
 ## Entire
 
-`entire` and `git-remote-entire` land on PATH, and that's all. The script never runs `entire enable`, because that writes `.entire/settings.json` plus agent hook files, and committing those is a per-repo decision. To enable a repo, run `entire enable --agent <agent>` once and commit `.entire/settings.json` and `.entire/.gitignore`. For headless login, see `entire-device-login`.
+`entire` and `git-remote-entire` land on PATH, and the `entire-auth` stage logs in: it sets `ENTIRE_TOKEN_STORE=file` (no keyring in sandboxes) and maps the repo owner's injected `ENTIRE_TOKEN_<OWNER>` to `ENTIRE_TOKEN`, validates it with `entire auth status`, and persists both to `~/.config/entire/env` (0600, sourced from `~/.bashrc`). A missing or rejected token is a WARN, not a failure; `entire-device-login` is the fallback. Needs entire >= 0.14 for `ent_svc_` service-account secrets (the stage installs the latest). Enable only private repos: checkpoints upload agent transcripts on push, so never enable a public repo such as oss-hq. The script never runs `entire enable`, because that writes `.entire/settings.json` plus agent hook files, and committing those is a per-repo decision. To enable a repo, run `entire enable --agent <agent>` once and commit `.entire/settings.json` and `.entire/.gitignore`. For headless login, see `entire-device-login`.
 
 Useful read-only queries: `entire status`, `entire checkpoint list`, `entire trail list --project gh/<owner>/<repo>`, `entire trail show <trail>`, `entire review --list`.
 

@@ -53,4 +53,21 @@ reset
 ENTIRE_RELEASES_API="http://127.0.0.1:1/none" entire_install
 [[ "$(ver)" == "${ENTIRE_PIN}" ]] && last_row | grep -q '| WARN |.*fallback pin' && ok "lookup failure falls back to ${ENTIRE_PIN} with WARN" || bad "fallback: $(ver) / $(last_row)"
 
+# 5-7. entire_auth with a stub entire (no network, fake token)
+eval "$(sed -n '/^entire_auth() {/,/^}/p' "${SRC}")"
+last_auth() { printf '%s\n' "${RESULTS}" | grep ' entire-auth |' | tail -1; }
+reset
+printf '#!/bin/sh\n[ "$1 $2" = "auth status" ] && [ "$ENTIRE_TOKEN" = "ent_svc_fake" ] && exit 0\nexit 1\n' >"${LOCAL_BIN}/entire"
+chmod +x "${LOCAL_BIN}/entire"
+mkdir -p "${T}/repo" && git -C "${T}/repo" init -q && git -C "${T}/repo" remote add origin https://github.com/some-owner/r.git
+cd "${T}/repo"
+unset ENTIRE_TOKEN
+ENTIRE_TOKEN_SOME_OWNER=ent_svc_fake entire_auth
+last_auth | grep -q '| PASS |' && [[ "$(stat -c %a "${HOME}/.config/entire/env")" == 600 ]] && grep -q 'config/entire/env' "${HOME}/.bashrc" && ok "owner token mapped, validated, persisted 0600" || bad "auth map: $(last_auth)"
+last_auth | grep -q 'ent_svc_fake' && bad "token leaked into summary" || ok "token not in summary"
+RESULTS=""; unset ENTIRE_TOKEN; rm -rf "${HOME}/.config/entire"
+entire_auth
+last_auth | grep -q '| WARN |.*not set' && ok "no token -> WARN" || bad "no token: $(last_auth)"
+cd - >/dev/null
+
 exit "${FAILS}"
