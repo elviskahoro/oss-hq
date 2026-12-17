@@ -1,0 +1,49 @@
+# Entire self-hosted Trail Agent worker. Every 5 minutes, claim at most one
+# review job for the Entire project and run it with Claude Code (read-only,
+# enforced by `entire project agent serve`), then exit. Exits 0 when no job is queued.
+# On demand: rwx run .rwx/entire-agent.yml --wait
+# Secrets (vault entire-agent): ENTIRE_TOKEN (service-account secret, ent_svc_..., 90-day expiry)
+# and CLAUDE_CODE_OAUTH_TOKEN (Claude subscription, from `claude setup-token`).
+on:
+  cron:
+    - key: entire-agent
+      schedule: '*/5 * * * *'
+  cli:
+    init: {}
+
+concurrency-pools:
+  - id: elviskahoro/oss-hq:entire-agent
+    capacity: 1
+    on-overflow: cancel-waiting
+
+base:
+  image: ubuntu:24.04
+  config: rwx/base 1.2.0
+
+tasks:
+  - key: install-entire
+    run: |
+      set -euo pipefail
+      version=0.14.1
+      dir="$(mktemp -d)"
+      curl -fsSL "https://github.com/entireio/cli/releases/download/v${version}/entire_linux_amd64.tar.gz" -o "${dir}/e.tgz"
+      tar -xzf "${dir}/e.tgz" -C "${dir}"
+      install -m 0755 "${dir}/entire" "${dir}/git-remote-entire" /usr/local/bin/
+      entire version | head -1
+
+  - key: install-claude
+    run: |
+      set -euo pipefail
+      curl -fsSL https://claude.ai/install.sh | bash
+      echo "$HOME/.local/bin" >> "$RWX_ENV/PATH"
+
+  - key: serve
+    use: [install-entire, install-claude]
+    timeout: 20m
+    env:
+      ENTIRE_TOKEN: ${{ vaults.entire-agent.secrets.ENTIRE_TOKEN }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ vaults.entire-agent.secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      ENTIRE_NO_AUTO_UPDATE: "1"
+    run: |
+      claude --version
+      entire project agent serve --once --project et/elvis
