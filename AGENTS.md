@@ -43,6 +43,13 @@ Agents run CI on [RWX](https://www.rwx.com) before opening a PR. Full detail: [`
 - `rwx docs search "<q>"` / `rwx docs pull <path>`: current docs. Use Bash, not WebFetch. Don't write `.rwx` YAML from memory; `rwx docs pull /migrating/rwx-reference` first.
 - Migrating GitHub Actions: [`migrate-from-gha`](skills/migrate-from-gha/SKILL.md), then [`review-gha-migration`](skills/review-gha-migration/SKILL.md).
 
+### Duplicate crons (one per VCS provider)
+
+This repo is registered with RWX through both GitHub and Entire, so each `on.cron` entry exists twice (`rwx crons list` shows two rows per key) and fires two runs per tick. The vault-locked `entire-agent` run only works from the Entire provider; the GitHub one fails with "vault ... is locked" (#292).
+
+- `rwx crons show` doesn't expose the provider and a run doesn't name its cron ID. To find the GitHub cron, pause one of the pair and check at the next tick which run disappeared (`rwx results <run> --format json | grep VcsProvider`). Resume and swap if the wrong one was paused.
+- Current state (2026-12-17): paused the GitHub rows, `entire-agent` `e0a434ec-f1f9-41d8-ac64-0452c08be76b` and `weekly-claims-report` `fc0e12d4-aa9c-4874-af4a-4deca30ebd39` (the latter by ID ordering, unverified). Fix at the source by removing one provider registration in RWX org settings.
+
 ### PRs closed unmerged by the RWX bot
 
 sdk-python-linear#338 (2026-12-10) was closed with no comment by `rwx-elviskahoro-all[bot]` (the RWX GitHub App), not Trunk, Pullfrog or the sweeper; no repo `.rwx/*.yml` closes PRs, so it was an API call with the RWX token. Find the actor with `gh api repos/<owner>/<repo>/issues/<n>/events --jq '.[]|select(.event=="closed")|.actor.login'`; if the head SHA still matches, `gh pr reopen <n>`. Agents must never close PRs; comment instead.
