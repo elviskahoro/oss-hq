@@ -2,7 +2,7 @@
 # (see README.md). Reads GATEWAY_MODELS and AI_GATEWAY_API_KEY from the `code-review` vault.
 package:
   name: elviskahoro/roborev
-  version: 2.0.2
+  version: 2.0.3
   description: Run roborev (pi agent via the Vercel AI Gateway, trying an ordered model list) on local work against origin/main and fail unless the verdict is Review Passed.
   source_code_url: https://github.com/elviskahoro/oss-hq/tree/main/rwx-packages/roborev
   issue_tracker_url: https://github.com/elviskahoro/oss-hq/issues
@@ -111,13 +111,25 @@ tasks:
       # Some models write tool calls as plain text (a <｜DSML｜tool_calls>
       # block) instead of calling them, so pi ends the turn with no review
       # (#218). Such output has no verdict, so it counts as a failed attempt.
+      # >>> verdict helpers (rwx-packages/roborev/test-verdict.sh extracts this block)
+      # roborev prints "Review Passed" only when a line starts with a pass
+      # phrase ("No issues found."). Prose like "No security vulnerabilities
+      # found." is classified as a failure with no findings (#633), so a
+      # non-pass header counts as a verdict only if the output carries a
+      # severity-labelled finding ("- High —", "* Low:", "Critical -").
+      has_findings() {
+        grep -Eiq '^[[:space:]]*([-*][[:space:]]+)?[*_`]*(critical|high|medium|low)[*_`]*[[:space:]]*[—–:-]' roborev-output.txt
+      }
       verdict_ok() {
         grep -q "^## roborev: Review" roborev-output.txt \
-          && ! grep -q "^<｜DSML｜\|^<tool_call" roborev-output.txt
+          && ! grep -q "^<｜DSML｜\|^<tool_call" roborev-output.txt \
+          && { grep -q "^## roborev: Review Passed" roborev-output.txt || has_findings; }
       }
+      # <<< verdict helpers
       # Waterfall: try each model in order (free first, paid last). A model
       # falls through on a failed preflight (rate limit, quota, outage, bad id)
-      # or on no usable verdict after 2 attempts. 1800s budget for new models.
+      # or on no usable verdict after 2 attempts (a non-pass header without a
+      # labelled finding is unusable, not a failure). 1800s budget for new models.
       start=$SECONDS
       decided=""
       while IFS='|' read -r id _ctx _max tmo; do
@@ -151,6 +163,6 @@ tasks:
       fi
       echo "verdict decided by ${decided}"
       if ! grep -q "^## roborev: Review Passed" roborev-output.txt; then
-        echo "roborev did not pass: see findings above" >&2
+        echo "roborev did not pass: $(grep -m1 '^## roborev: Review' roborev-output.txt) with findings; see above" >&2
         exit 1
       fi
