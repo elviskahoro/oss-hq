@@ -55,6 +55,10 @@ When pointing a person at an RWX vault, give its deep link, built per [`skills/r
 
 [`.rwx/roborev.yml`](.rwx/roborev.yml) is dispatch-only (`on: cli`; no PR check, comment or status) and reads secret `AI_GATEWAY_API_KEY` and var `GATEWAY_MODELS` from the `code-review` RWX vault (Vercel AI Gateway; `GATEWAY_MODELS` is an ordered waterfall, one `id|context|max-output|timeout-seconds` per line, free models first and paid `deepseek/deepseek-v4.1-flash-1017` last; a model that fails preflight or returns no verdict falls through to the next; reorder by editing the var). Pullfrog uses the same vault. The only way to run roborev: `rwx run .rwx/roborev.yml --wait`. The logic lives in the private RWX packages `elviskahoro/roborev` and `elviskahoro/pullfrog` (sources in [`rwx-packages/`](rwx-packages/), published with `rwx package build --publish` from each directory after a version bump); a repo's `.rwx/roborev.yml` and `.rwx/pullfrog.yml` are thin wrappers that pass the repo name and the vault values. Other repos adopt them by copying the two wrappers (packages are org-scoped, so repos outside the elviskahoro RWX org need their own publish). See [`skills/roborev-rwx/SKILL.md`](skills/roborev-rwx/SKILL.md).
 
+### Entire Trail Agents
+
+[`.rwx/entire-agent.yml`](.rwx/entire-agent.yml) runs Entire's self-hosted review agent on cron (every 5 minutes, `serve --once`) with a Claude subscription token. Secrets `ENTIRE_TOKEN` and `CLAUDE_CODE_OAUTH_TOKEN` live in the `entire-agent` RWX vault, which is unlocked on purpose so `rwx run` works; do not re-lock it. Only Entire-native projects (`et/...`) work. See [`skills/entire-agents-rwx/SKILL.md`](skills/entire-agents-rwx/SKILL.md).
+
 ### Failing checks and Pullfrog
 
 Always fix every other failing CI/CD check first. Never wait on Pullfrog: its result is reset on every push, so waiting on it is wasted. Fix the other failures, push, and let Pullfrog re-run against the final state.
