@@ -28,7 +28,10 @@ tasks:
       dir="$(mktemp -d)"
       curl -fsSL "https://github.com/entireio/cli/releases/download/v${version}/entire_linux_amd64.tar.gz" -o "${dir}/e.tgz"
       tar -xzf "${dir}/e.tgz" -C "${dir}"
-      install -m 0755 "${dir}/entire" "${dir}/git-remote-entire" /usr/local/bin/
+      mkdir -p "$HOME/.local/bin"
+      install -m 0755 "${dir}/entire" "${dir}/git-remote-entire" "$HOME/.local/bin/"
+      echo "$HOME/.local/bin" >> "$RWX_ENV/PATH"
+      export PATH="$HOME/.local/bin:$PATH"
       entire version | head -1
 
   - key: install-claude
