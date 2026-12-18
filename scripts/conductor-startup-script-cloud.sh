@@ -1192,23 +1192,41 @@ beacon_install() {
 }
 
 # beacon_setup: configure the local endpoint for Claude Code, then send a test event.
+# Optional forwarding to your own OTLP backend (never Beacon Cloud): set
+# BEACON_OTLP_ENDPOINT (grpc host:port, or base URL with BEACON_OTLP_PROTOCOL=http/protobuf)
+# and optionally BEACON_OTLP_HEADERS (newline-separated name=value, e.g. an auth token).
+# Unset endpoint = local-only. Headers go through a 0600 file, never argv.
 beacon_setup() {
   if ! command -v beacon >/dev/null 2>&1; then
     record SKIP beacon-setup "beacon not installed"
     return 0
   fi
-  if [[ -f "${HOME}/.beacon/endpoint/config.json" ]]; then
-    record PASS beacon-setup "endpoint already installed"
+  local -a args=(endpoint install --harness claude-code)
+  local fwd=0 hdr=""
+  if [[ -n "${BEACON_OTLP_ENDPOINT:-}" ]]; then
+    fwd=1
+    args+=(--otlp-forward-endpoint "${BEACON_OTLP_ENDPOINT}" --otlp-forward-protocol "${BEACON_OTLP_PROTOCOL:-grpc}")
+    if [[ -n "${BEACON_OTLP_HEADERS:-}" ]]; then
+      hdr="${WORK}/beacon-otlp-headers"
+      (umask 077 && printf '%s\n' "${BEACON_OTLP_HEADERS}" >"${hdr}")
+      args+=(--otlp-forward-headers-file "${hdr}")
+    fi
+  elif [[ -f "${HOME}/.beacon/endpoint/config.json" ]]; then
+    record PASS beacon-setup "endpoint already installed (local only)"
     return 0
   fi
-  if ! timeout 60 beacon endpoint install --harness claude-code </dev/null >/dev/null 2>&1 3>&- 4>&-; then
+  if ! timeout 60 beacon "${args[@]}" </dev/null >/dev/null 2>&1 3>&- 4>&-; then
+    [[ -n "${hdr}" ]] && rm -f "${hdr}"
     record WARN beacon-setup "beacon endpoint install failed; run beacon endpoint doctor"
     return 0
   fi
+  [[ -n "${hdr}" ]] && rm -f "${hdr}"
+  local where="local only"
+  [[ ${fwd} -eq 1 ]] && where="forwarding OTLP to ${BEACON_OTLP_ENDPOINT}"
   if timeout 30 beacon endpoint test-event </dev/null >/dev/null 2>&1 3>&- 4>&-; then
-    record PASS beacon-setup "local endpoint installed for claude-code; test event sent"
+    record PASS beacon-setup "endpoint installed for claude-code (${where}); test event sent"
   else
-    record WARN beacon-setup "endpoint installed but test-event failed; run beacon endpoint doctor"
+    record WARN beacon-setup "endpoint installed (${where}) but test-event failed; run beacon endpoint doctor"
   fi
   return 0
 }
