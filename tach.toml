@@ -16,6 +16,7 @@ exclude = [
   ".venv/**",
   "tmp/**",
   "worktrees/**",
+  "tach/**",
   "**/__pycache__/**",
 ]
 

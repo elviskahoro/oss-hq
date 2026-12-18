@@ -1,0 +1,3 @@
+[submodule "tach"]
+	path = tach
+	url = https://github.com/elviskahoro/tach.git

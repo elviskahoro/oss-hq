@@ -244,6 +244,7 @@ lint:
       paths:
         - tmp/**
         - worktrees/**
+        - tach/**
 
     - linters: [ruff]
       paths:
