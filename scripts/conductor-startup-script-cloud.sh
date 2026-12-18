@@ -1200,7 +1200,13 @@ beacon_check_dataset() {
   local ds auth cfg code
   ds="$(printf '%s\n' "${BEACON_OTLP_HEADERS}" | sed -n 's/^X-Axiom-Dataset=//p' | head -1)"
   auth="$(printf '%s\n' "${BEACON_OTLP_HEADERS}" | sed -n 's/^Authorization=//p' | head -1)"
-  [[ -n "${ds}" && -n "${auth}" ]] || return 0
+  if [[ -z "${ds}" || -z "${auth}" ]]; then
+    local miss=""
+    [[ -z "${auth}" ]] && miss="Authorization="
+    [[ -z "${ds}" ]] && miss="${miss:+${miss} or }X-Axiom-Dataset="
+    record WARN beacon-setup "BEACON_OTLP_HEADERS has no ${miss} line (newline-separated name=value); Axiom export will 401"
+    return 0
+  fi
   cfg="${WORK}/beacon-axiom-check"
   (umask 077 && printf 'header = "Authorization: %s"\nheader = "X-Axiom-Dataset: %s"\nheader = "Content-Type: application/json"\n' "${auth}" "${ds}" >"${cfg}")
   code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -K "${cfg}" -d '{"resourceLogs":[]}' "${BEACON_OTLP_ENDPOINT%/}/v1/logs" 2>/dev/null)"
@@ -1227,9 +1233,9 @@ beacon_setup() {
     # Installed but the collector may be down (no service manager in the sandbox,
     # so nothing restarts it after a resume): repair when doctor fails, whether or
     # not a forward is set.
-    if timeout 30 beacon doctor </dev/null >/dev/null 2>&1 3>&- 4>&-; then
+    if timeout 30 beacon endpoint doctor --user </dev/null >/dev/null 2>&1 3>&- 4>&-; then
       record PASS beacon-setup "endpoint already installed and healthy"
-    elif timeout 60 beacon endpoint repair --user </dev/null >/dev/null 2>&1 3>&- 4>&-; then
+    elif timeout 60 setsid beacon endpoint repair --user </dev/null >/dev/null 2>&1 3>&- 4>&-; then
       record PASS beacon-setup "endpoint was unhealthy; repaired (beacon endpoint repair --user)"
     else
       record WARN beacon-setup "endpoint unhealthy and repair failed; run beacon endpoint doctor"
@@ -1245,7 +1251,7 @@ beacon_setup() {
       args+=(--otlp-forward-headers-file "${hdr}")
     fi
   fi
-  if ! timeout 60 beacon "${args[@]}" </dev/null >/dev/null 2>&1 3>&- 4>&-; then
+  if ! timeout 60 setsid beacon "${args[@]}" </dev/null >/dev/null 2>&1 3>&- 4>&-; then
     [[ -n "${hdr}" ]] && rm -f "${hdr}"
     record WARN beacon-setup "beacon endpoint install failed; run beacon endpoint doctor"
     return 0
