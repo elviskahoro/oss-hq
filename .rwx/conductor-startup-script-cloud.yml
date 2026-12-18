@@ -4,14 +4,18 @@ on:
   cli:
     init:
       commit-sha: ${{ event.git.sha }}
+      always: "true"
   github:
     push:
       if: ${{ event.git.branch == 'main' }}
       init:
         commit-sha: ${{ event.git.sha }}
+        always: "true"
     pull_request:
       init:
         commit-sha: ${{ event.git.sha }}
+        base-sha: ${{ event.github.pull_request.pull_request.base.sha }}
+        always: "false"
 
 base:
   image: ubuntu:24.04
@@ -24,38 +28,71 @@ tasks:
       repository: https://github.com/elviskahoro/oss-hq.git
       ref: ${{ init.commit-sha }}
 
+  # Path filter: RWX has no native one, so gate the tasks on github/compare.
+  - key: github-cli
+    call: github/install-cli 1.1.1
+    if: ${{ init.always != 'true' }}
+
+  - key: relevant-files
+    use: github-cli
+    call: github/compare 1.2.0
+    if: ${{ init.always != 'true' }}
+    with:
+      repository: elviskahoro/oss-hq
+      base-ref: ${{ init.base-sha }}
+      head-ref: ${{ init.commit-sha }}
+      github-token: ${{ github.token }}
+      patterns: |
+        scripts/conductor-startup-script-cloud*.sh
+        scripts/conductor-startup-sdk-self-test.sh
+        scripts/conductor-infisical-preflight.sh
+        scripts/conductor-prompts/**
+        scripts/validate-pins.sh
+        scripts/install-conductor-prompts.py
+        .conductor/settings.toml
+        skills/conductor-startup-script/**
+        .rwx/conductor-startup-script-cloud.yml
+
   - key: uv
+    if: ${{ init.always == 'true' || tasks.relevant-files.values.has-changes == 'true' }}
     run: |
       curl -LsSf https://astral.sh/uv/install.sh | sh
       echo "$HOME/.local/bin" >> "$RWX_ENV/PATH"
 
   - key: shellcheck-install
+    if: ${{ init.always == 'true' || tasks.relevant-files.values.has-changes == 'true' }}
     run: |
       sudo apt-get update -q
       sudo apt-get install -y -q shellcheck
       sudo apt-get clean
 
   - key: validate-pins
+    if: ${{ init.always == 'true' || tasks.relevant-files.values.has-changes == 'true' }}
     use: code
     run: bash scripts/validate-pins.sh
 
   - key: prompts-installer-self-test
+    if: ${{ init.always == 'true' || tasks.relevant-files.values.has-changes == 'true' }}
     use: [code, uv]
     run: uv run --no-project --with "tomlkit>=0.15.1" scripts/install-conductor-prompts.py --self-test
 
   - key: prompts-drift
+    if: ${{ init.always == 'true' || tasks.relevant-files.values.has-changes == 'true' }}
     use: [code, uv]
     run: uv run --no-project --with "tomlkit>=0.15.1" scripts/install-conductor-prompts.py --check
 
   - key: infisical-preflight-self-test
+    if: ${{ init.always == 'true' || tasks.relevant-files.values.has-changes == 'true' }}
     use: code
     run: bash scripts/conductor-infisical-preflight.sh --self-test
 
   - key: prompt-helpers-self-test
+    if: ${{ init.always == 'true' || tasks.relevant-files.values.has-changes == 'true' }}
     use: code
     run: bash scripts/conductor-prompts/self-test.sh
 
   - key: shellcheck
+    if: ${{ init.always == 'true' || tasks.relevant-files.values.has-changes == 'true' }}
     use: [code, shellcheck-install]
     run: |
       shellcheck \
@@ -68,6 +105,7 @@ tasks:
 
   # Was: docker run amazonlinux:2023 (linux/amd64) with the repo mounted ro.
   - key: container-test
+    if: ${{ init.always == 'true' || tasks.relevant-files.values.has-changes == 'true' }}
     use: code
     docker: true
     run: |
