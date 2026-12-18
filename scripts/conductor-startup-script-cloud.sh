@@ -1212,7 +1212,15 @@ beacon_setup() {
       args+=(--otlp-forward-headers-file "${hdr}")
     fi
   elif [[ -f "${HOME}/.beacon/endpoint/config.json" ]]; then
-    record PASS beacon-setup "endpoint already installed (local only)"
+    # Installed but the collector may be down (no service manager in the sandbox,
+    # so nothing restarts it after a resume): repair when doctor fails.
+    if timeout 30 beacon doctor </dev/null >/dev/null 2>&1 3>&- 4>&-; then
+      record PASS beacon-setup "endpoint already installed and healthy"
+    elif timeout 60 beacon endpoint repair --user </dev/null >/dev/null 2>&1 3>&- 4>&-; then
+      record PASS beacon-setup "endpoint was unhealthy; repaired (beacon endpoint repair --user)"
+    else
+      record WARN beacon-setup "endpoint unhealthy and repair failed; run beacon endpoint doctor"
+    fi
     return 0
   fi
   if ! timeout 60 beacon "${args[@]}" </dev/null >/dev/null 2>&1 3>&- 4>&-; then
