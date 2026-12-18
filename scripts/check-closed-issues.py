@@ -71,6 +71,24 @@ def slack_text(hits, errors, gone=()):
     return "\n".join(lines)
 
 
+def already_posted(token, channel, text, window_s=3600):
+    """True if the bot already posted identical text recently (duplicate cron runs)."""
+    import time
+    q = urllib.parse.urlencode({"channel": channel, "oldest": time.time() - window_s, "limit": 50})
+    req = urllib.request.Request(
+        f"https://slack.com/api/conversations.history?{q}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            res = json.load(r)
+    except Exception:
+        return False
+    if not res.get("ok"):  # e.g. missing_scope: fall back to posting
+        return False
+    return any(m.get("text") == text for m in res.get("messages", []))
+
+
 def post_slack(token, channel, text):
     body = json.dumps({"channel": channel, "text": text}).encode()
     req = urllib.request.Request(
@@ -196,7 +214,11 @@ def main(argv):
     token, channel = os.environ.get("SLACK_BOT_TOKEN"), os.environ.get("SLACK_CHANNEL")
     if token and channel and (hits or errors or gone):
         try:
-            post_slack(token, channel, slack_text(hits, errors, gone))
+            text = slack_text(hits, errors, gone)
+            if already_posted(token, channel, text):
+                print("duplicate run: identical Slack message already posted, skipping")
+            else:
+                post_slack(token, channel, text)
         except Exception as e:
             print(f"ERROR slack post failed: {e}")
             return 1

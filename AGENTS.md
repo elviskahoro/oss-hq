@@ -48,7 +48,7 @@ Agents run CI on [RWX](https://www.rwx.com) before opening a PR. Full detail: [`
 This repo is registered with RWX through both GitHub and Entire, so each `on.cron` entry exists twice (`rwx crons list` shows two rows per key) and fires two runs per tick. The vault-locked `entire-agent` run only works from the Entire provider; the GitHub one fails with "vault ... is locked" (#292).
 
 - `rwx crons show` doesn't expose the provider and a run doesn't name its cron ID. To find the GitHub cron, pause one of the pair and check at the next tick which run disappeared (`rwx results <run> --format json | grep VcsProvider`). Resume and swap if the wrong one was paused.
-- Current state (2026-12-17): paused the GitHub rows, `entire-agent` `e0a434ec-f1f9-41d8-ac64-0452c08be76b` and `weekly-claims-report` `fc0e12d4-aa9c-4874-af4a-4deca30ebd39` (the latter by ID ordering, unverified). Fix at the source by removing one provider registration in RWX org settings.
+- Current state (2026-12-17): paused the GitHub rows, `entire-agent` `e0a434ec-f1f9-41d8-ac64-0452c08be76b` and `weekly-claims-report` `fc0e12d4-aa9c-4874-af4a-4deca30ebd39` (the latter by ID ordering, unverified), and `check-closed-issues` `779e5f0e-9eb0-4824-8c11-97eb42ba7e15` (2026-12-18, provider unverified; swap if the Slack post stops). `scripts/check-closed-issues.py` also skips a Slack post identical to one in the last hour. Fix at the source by removing one provider registration in RWX org settings.
 
 ### PRs closed unmerged by the RWX bot
 
