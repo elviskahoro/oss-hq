@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2312  # $(...) in assignments and rows: stage failures surface through the stages' own || returns and the summary, not by killing the script mid-row
 # The single Conductor workspace startup script: the sandbox CLIs agents
-# call directly (rwx + auth, infisical, resend, railway, hookdeck, sentry-cli, wrangler, entire, uv) plus Python 3.13.
+# call directly (rwx + auth, infisical, resend, railway, hookdeck, sentry-cli, wrangler, entire, beacon, uv) plus Python 3.13.
 # Code-dev tooling (roborev, pytest, reflex, ruff, pyright, pyrefly, trunk)
 # is NOT installed here; it runs as RWX tasks (issue #185, see
 # skills/conductor-startup-script).
@@ -1107,6 +1107,138 @@ entire_auth() {
   return 0
 }
 
+# --- beacon (Asymptote Beacon: local agent session capture) ---------------------
+# Latest release from the GitHub API; the linux tarball is verified fail-closed
+# against that release's checksums.txt (download integrity only). Local-only:
+# `beacon endpoint install` keeps the default local destination. This stage never
+# runs `beacon login`, `endpoint connect` (browser sign-in, uploads transcripts)
+# or `skills install`. Every failure here is a WARN: telemetry is optional.
+# BEACON_PIN is only the fallback when the latest lookup fails.
+BEACON_PIN="1.4.7"
+BEACON_RELEASES_API="${BEACON_RELEASES_API:-https://api.github.com/repos/asymptote-labs/agent-beacon/releases/latest}"
+
+beacon_latest_version() {
+  local tag
+  tag="$(curl -fsSL --max-time 20 "${BEACON_RELEASES_API}" 2>/dev/null |
+    sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"v\{0,1\}\([^"]*\)".*/\1/p' | head -1)"
+  [[ "${tag}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 1
+  printf '%s' "${tag}"
+}
+
+beacon_install() {
+  local want fallback=0 platform
+  case "$(uname -s)-$(uname -m)" in
+  Linux-x86_64) platform="linux_amd64" ;;
+  Linux-aarch64) platform="linux_arm64" ;;
+  *)
+    record SKIP beacon "no linux tarball for $(uname -s)-$(uname -m) (macOS: brew install beacon)"
+    return 0
+    ;;
+  esac
+  if ! want="$(beacon_latest_version)"; then
+    want="${BEACON_PIN}"
+    fallback=1
+    log "warn: beacon latest-release lookup failed; falling back to pin v${want}"
+  fi
+  if command -v beacon >/dev/null 2>&1; then
+    local have
+    have="$(timeout 10 beacon version </dev/null 2>&1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)"
+    if [[ -n "${have}" ]] && version_ge "${have}" "${want}"; then
+      record PASS beacon "reused $(command -v beacon) (v${have})"
+      return 0
+    fi
+  fi
+  local asset="beacon_${want}_${platform}.tar.gz"
+  local base="https://github.com/asymptote-labs/agent-beacon/releases/download/v${want}"
+  local dir="${WORK}/beacon" sha256 b
+  mkdir -p "${dir}"
+  if ! curl -fsSL --max-time 60 -o "${dir}/checksums.txt" "${base}/checksums.txt"; then
+    record WARN beacon "could not download checksums.txt for v${want}; not installed"
+    return 0
+  fi
+  sha256="$(awk -v a="${asset}" '$2==a {print $1}' "${dir}/checksums.txt" | head -1)"
+  if ! [[ "${sha256}" =~ ^[0-9a-f]{64}$ ]]; then
+    record WARN beacon "no valid sha256 for ${asset}; not installed"
+    return 0
+  fi
+  if ! curl -fsSL --max-time 120 -o "${dir}/${asset}" "${base}/${asset}" || ! checksum_verify "${sha256}" "${dir}/${asset}"; then
+    record WARN beacon "download or checksum failed for ${asset}; not installed"
+    return 0
+  fi
+  if ! tar -xzf "${dir}/${asset}" -C "${dir}" || [[ ! -x "${dir}/beacon" ]]; then
+    record WARN beacon "tarball did not yield an executable beacon; not installed"
+    return 0
+  fi
+  local placed
+  for b in beacon beacon-vector beacon-otelcol beacon-hooks; do
+    [[ -x "${dir}/${b}" ]] || continue
+    placed="$(install_bin "${dir}/${b}" "${b}" || true)"
+    if [[ -z "${placed}" ]]; then
+      record WARN beacon "could not place ${b} in a bin directory"
+      return 0
+    fi
+    note_placement "${placed}"
+  done
+  hash -r 2>/dev/null || true
+  if ! command -v beacon >/dev/null 2>&1; then
+    record WARN beacon "installed but not on PATH"
+    return 0
+  fi
+  if [[ ${fallback} -eq 1 ]]; then
+    record WARN beacon "latest lookup failed; installed fallback pin v${want}"
+  else
+    record PASS beacon "v${want} (latest) ($(command -v beacon))"
+  fi
+}
+
+# beacon_setup: configure the local endpoint for Claude Code, then send a test event.
+# Optional forwarding to your own OTLP backend (never Beacon Cloud): set
+# BEACON_OTLP_ENDPOINT (grpc host:port, or base URL with BEACON_OTLP_PROTOCOL=http/protobuf)
+# and optionally BEACON_OTLP_HEADERS (newline-separated name=value, e.g. an auth token).
+# Unset endpoint = local-only. Headers go through a 0600 file, never argv.
+beacon_setup() {
+  if ! command -v beacon >/dev/null 2>&1; then
+    record SKIP beacon-setup "beacon not installed"
+    return 0
+  fi
+  local -a args=(endpoint install --harness claude-code)
+  local fwd=0 hdr=""
+  if [[ -n "${BEACON_OTLP_ENDPOINT:-}" ]]; then
+    fwd=1
+    args+=(--otlp-forward-endpoint "${BEACON_OTLP_ENDPOINT}" --otlp-forward-protocol "${BEACON_OTLP_PROTOCOL:-grpc}")
+    if [[ -n "${BEACON_OTLP_HEADERS:-}" ]]; then
+      hdr="${WORK}/beacon-otlp-headers"
+      (umask 077 && printf '%s\n' "${BEACON_OTLP_HEADERS}" >"${hdr}")
+      args+=(--otlp-forward-headers-file "${hdr}")
+    fi
+  elif [[ -f "${HOME}/.beacon/endpoint/config.json" ]]; then
+    # Installed but the collector may be down (no service manager in the sandbox,
+    # so nothing restarts it after a resume): repair when doctor fails.
+    if timeout 30 beacon doctor </dev/null >/dev/null 2>&1 3>&- 4>&-; then
+      record PASS beacon-setup "endpoint already installed and healthy"
+    elif timeout 60 beacon endpoint repair --user </dev/null >/dev/null 2>&1 3>&- 4>&-; then
+      record PASS beacon-setup "endpoint was unhealthy; repaired (beacon endpoint repair --user)"
+    else
+      record WARN beacon-setup "endpoint unhealthy and repair failed; run beacon endpoint doctor"
+    fi
+    return 0
+  fi
+  if ! timeout 60 beacon "${args[@]}" </dev/null >/dev/null 2>&1 3>&- 4>&-; then
+    [[ -n "${hdr}" ]] && rm -f "${hdr}"
+    record WARN beacon-setup "beacon endpoint install failed; run beacon endpoint doctor"
+    return 0
+  fi
+  [[ -n "${hdr}" ]] && rm -f "${hdr}"
+  local where="local only"
+  [[ ${fwd} -eq 1 ]] && where="forwarding OTLP to ${BEACON_OTLP_ENDPOINT}"
+  if timeout 30 beacon endpoint test-event </dev/null >/dev/null 2>&1 3>&- 4>&-; then
+    record PASS beacon-setup "endpoint installed for claude-code (${where}); test event sent"
+  else
+    record WARN beacon-setup "endpoint installed (${where}) but test-event failed; run beacon endpoint doctor"
+  fi
+  return 0
+}
+
 # --- gtm CLIs -----------------------------------------------------------------
 # Mirrors the Warp/Oz setup script. gtm-linear/gtm-attio come from PyPI via uv
 # into the system python. They are floors, not exact pins, so unlike the
@@ -1338,6 +1470,8 @@ if wrangler_install; then :; else record FAIL wrangler "provisioning failed — 
 # entire: operator-driven `entire enable` is never run here (a per-repo decision); entire_auth below only logs in.
 if entire_install; then :; else record FAIL entire "provisioning failed — see messages above"; FAILED=1; fi
 entire_auth
+beacon_install
+beacon_setup
 if python313_stage; then :; else record FAIL python3.13 "provisioning failed — see messages above"; FAILED=1; fi
 if uv_install; then :; else record FAIL uv "provisioning failed — see messages above"; FAILED=1; fi
 if oz_install; then :; else record FAIL oz "provisioning failed — see messages above"; FAILED=1; fi
