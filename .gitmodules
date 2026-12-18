@@ -1,3 +1,6 @@
 [submodule "tach"]
 	path = tach
 	url = https://github.com/elviskahoro/tach.git
+[submodule "pyrefly-fork"]
+	path = pyrefly-fork
+	url = https://github.com/elviskahoro/pyrefly.git
