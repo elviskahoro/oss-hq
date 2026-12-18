@@ -31,4 +31,7 @@ hash -r
 RESULTS=""
 BEACON_RELEASES_API="http://127.0.0.1:1/none" beacon_install
 last_row | grep -q '| WARN |.*fallback pin' && ok "lookup failure falls back to ${BEACON_PIN}" || bad "fallback: $(last_row)"
+RESULTS=""
+BEACON_OTLP_ENDPOINT="https://api.axiom.co" BEACON_OTLP_HEADERS="BEACON_OTLP_HEADERS=junk" beacon_check_dataset
+printf '%s\n' "${RESULTS}" | grep -q 'beacon-setup |.*WARN\|WARN |.*beacon-setup' && ok "malformed OTLP headers warn" || bad "headers: ${RESULTS}"
 exit "${FAILS}"
