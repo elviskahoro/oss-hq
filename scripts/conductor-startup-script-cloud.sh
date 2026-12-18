@@ -1203,8 +1203,7 @@ beacon_check_dataset() {
   [[ -n "${ds}" && -n "${auth}" ]] || return 0
   cfg="${WORK}/beacon-axiom-check"
   (umask 077 && printf 'header = "Authorization: %s"\nheader = "X-Axiom-Dataset: %s"\nheader = "Content-Type: application/json"\n' "${auth}" "${ds}" >"${cfg}")
-  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -K "${cfg}" \
-    -d '{"resourceLogs":[]}' "${BEACON_OTLP_ENDPOINT%/}/v1/logs" 2>/dev/null)"
+  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -K "${cfg}" -d '{"resourceLogs":[]}' "${BEACON_OTLP_ENDPOINT%/}/v1/logs" 2>/dev/null)"
   rm -f "${cfg}"
   if [[ "${code}" == 404 ]]; then
     record WARN beacon-setup "Axiom dataset '${ds}' does not exist (404); use a logs dataset, e.g. beacon-logs"
