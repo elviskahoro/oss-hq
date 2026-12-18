@@ -1191,6 +1191,27 @@ beacon_install() {
   fi
 }
 
+# beacon_check_dataset: Axiom OTel datasets are typed per signal, and a missing one
+# 404s every export silently. WARN when the X-Axiom-Dataset named in
+# BEACON_OTLP_HEADERS does not exist (test POST of an empty OTLP log; the token
+# goes through a 0600 curl config, never argv or output). Only for api.axiom.co.
+beacon_check_dataset() {
+  [[ "${BEACON_OTLP_ENDPOINT:-}" == https://api.axiom.co* && -n "${BEACON_OTLP_HEADERS:-}" ]] || return 0
+  local ds auth cfg code
+  ds="$(printf '%s\n' "${BEACON_OTLP_HEADERS}" | sed -n 's/^X-Axiom-Dataset=//p' | head -1)"
+  auth="$(printf '%s\n' "${BEACON_OTLP_HEADERS}" | sed -n 's/^Authorization=//p' | head -1)"
+  [[ -n "${ds}" && -n "${auth}" ]] || return 0
+  cfg="${WORK}/beacon-axiom-check"
+  (umask 077 && printf 'header = "Authorization: %s"\nheader = "X-Axiom-Dataset: %s"\nheader = "Content-Type: application/json"\n' "${auth}" "${ds}" >"${cfg}")
+  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 -K "${cfg}" \
+    -d '{"resourceLogs":[]}' "${BEACON_OTLP_ENDPOINT%/}/v1/logs" 2>/dev/null)"
+  rm -f "${cfg}"
+  if [[ "${code}" == 404 ]]; then
+    record WARN beacon-setup "Axiom dataset '${ds}' does not exist (404); use a logs dataset, e.g. beacon-logs"
+  fi
+  return 0
+}
+
 # beacon_setup: configure the local endpoint for Claude Code, then send a test event.
 # Optional forwarding to your own OTLP backend (never Beacon Cloud): set
 # BEACON_OTLP_ENDPOINT (grpc host:port, or base URL with BEACON_OTLP_PROTOCOL=http/protobuf)
@@ -1203,6 +1224,19 @@ beacon_setup() {
   fi
   local -a args=(endpoint install --harness claude-code)
   local fwd=0 hdr=""
+  if [[ -f "${HOME}/.beacon/endpoint/config.json" ]]; then
+    # Installed but the collector may be down (no service manager in the sandbox,
+    # so nothing restarts it after a resume): repair when doctor fails, whether or
+    # not a forward is set.
+    if timeout 30 beacon doctor </dev/null >/dev/null 2>&1 3>&- 4>&-; then
+      record PASS beacon-setup "endpoint already installed and healthy"
+    elif timeout 60 beacon endpoint repair --user </dev/null >/dev/null 2>&1 3>&- 4>&-; then
+      record PASS beacon-setup "endpoint was unhealthy; repaired (beacon endpoint repair --user)"
+    else
+      record WARN beacon-setup "endpoint unhealthy and repair failed; run beacon endpoint doctor"
+    fi
+    [[ -z "${BEACON_OTLP_ENDPOINT:-}" ]] && { beacon_check_dataset; return 0; }
+  fi
   if [[ -n "${BEACON_OTLP_ENDPOINT:-}" ]]; then
     fwd=1
     args+=(--otlp-forward-endpoint "${BEACON_OTLP_ENDPOINT}" --otlp-forward-protocol "${BEACON_OTLP_PROTOCOL:-grpc}")
@@ -1211,17 +1245,6 @@ beacon_setup() {
       (umask 077 && printf '%s\n' "${BEACON_OTLP_HEADERS}" >"${hdr}")
       args+=(--otlp-forward-headers-file "${hdr}")
     fi
-  elif [[ -f "${HOME}/.beacon/endpoint/config.json" ]]; then
-    # Installed but the collector may be down (no service manager in the sandbox,
-    # so nothing restarts it after a resume): repair when doctor fails.
-    if timeout 30 beacon doctor </dev/null >/dev/null 2>&1 3>&- 4>&-; then
-      record PASS beacon-setup "endpoint already installed and healthy"
-    elif timeout 60 beacon endpoint repair --user </dev/null >/dev/null 2>&1 3>&- 4>&-; then
-      record PASS beacon-setup "endpoint was unhealthy; repaired (beacon endpoint repair --user)"
-    else
-      record WARN beacon-setup "endpoint unhealthy and repair failed; run beacon endpoint doctor"
-    fi
-    return 0
   fi
   if ! timeout 60 beacon "${args[@]}" </dev/null >/dev/null 2>&1 3>&- 4>&-; then
     [[ -n "${hdr}" ]] && rm -f "${hdr}"
@@ -1229,6 +1252,7 @@ beacon_setup() {
     return 0
   fi
   [[ -n "${hdr}" ]] && rm -f "${hdr}"
+  beacon_check_dataset
   local where="local only"
   [[ ${fwd} -eq 1 ]] && where="forwarding OTLP to ${BEACON_OTLP_ENDPOINT}"
   if timeout 30 beacon endpoint test-event </dev/null >/dev/null 2>&1 3>&- 4>&-; then
