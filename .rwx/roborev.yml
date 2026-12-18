@@ -32,7 +32,7 @@ tasks:
       submodules: false
       preserve-git-dir: true
       fetch-full-depth: true
-      github-token: ${{ github['elviskahoro'].token }}
+      github-token: ${{ vaults['code-review'].github-apps.rwx-automation-elviskahoro.token }}
 
   - key: roborev
     use: code
@@ -41,4 +41,4 @@ tasks:
       gateway-models: ${{ vaults['code-review'].vars.GATEWAY_MODELS }}
       gateway-api-key: ${{ vaults['code-review'].secrets.AI_GATEWAY_API_KEY }}
       repository: elviskahoro/oss-hq
-      github-token: ${{ github['elviskahoro'].token }}
+      github-token: ${{ vaults['code-review'].github-apps.rwx-automation-elviskahoro.token }}

@@ -41,7 +41,7 @@ tasks:
       repository: elviskahoro/oss-hq
       base-ref: ${{ init.base-sha }}
       head-ref: ${{ init.commit-sha }}
-      github-token: ${{ github['elviskahoro'].token }}
+      github-token: ${{ vaults.oss-hq-main.github-apps.rwx-automation-elviskahoro.token }}
       patterns: |
         scripts/conductor-startup-script-cloud*.sh
         scripts/conductor-startup-sdk-self-test.sh
