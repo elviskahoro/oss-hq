@@ -1,0 +1,20 @@
+scripts/conductor-startup-script-cloud-test.sh
+  h_2de9cc37cded86 20-22,107,155-163
+scripts/conductor-startup-script-cloud.sh
+  h_2de9cc37cded86 4,22,30,772-868,1581-1627,1642-1644
+scripts/validate-pins.sh
+  h_2de9cc37cded86 184-197
+skills/conductor-startup-script/SKILL.md
+  h_2de9cc37cded86 8,34,73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "37783e64682ae095e4725b98022e86189f31ab36",
+  "prompts": {},
+  "humans": {
+    "h_2de9cc37cded86": {
+      "author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}
