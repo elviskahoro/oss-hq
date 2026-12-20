@@ -153,9 +153,9 @@ su - sandbox-user -c "
   hotdata --help >/dev/null 2>&1 || fail \"hotdata --help failed\"
 
   at_local_bin gh
-  out="\$(gh --version 2>&1)" || true
-  printf '%s' "\${out}" | grep -q "gh version \$(pin GH_PIN)" || fail "gh does not report the pin: \${out}"
-  gh auth status >/dev/null 2>&1 && fail "gh must be unauthenticated in the tokenless test run" || true
+  out=\"\$(gh --version 2>&1)\" || true
+  printf '%s' \"\${out}\" | grep -q \"gh version \$(pin GH_PIN)\" || fail \"gh does not report the pin: \${out}\"
+  gh auth status >/dev/null 2>&1 && fail \"gh must be unauthenticated in the tokenless test run\" || true
 
   command -v jq >/dev/null || fail "jq missing after startup: base-tools stage did not install it"
   command -v rg >/dev/null || fail "rg missing after startup: base-tools stage did not install it"
