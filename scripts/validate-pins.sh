@@ -181,6 +181,20 @@ else
   fail "hotdata sha256" "expected 4 valid platform hashes, got ${HOTDATA_N}"
 fi
 
+# 6f. GH_PIN + its four per-platform sha256s.
+GH_VALUE="$(sed -n 's/^GH_PIN="\([^"]*\)".*/\1/p' "${STARTUP}")"
+if [[ "${GH_VALUE}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  pass "GH_PIN" "exact pin ${GH_VALUE}"
+else
+  fail "GH_PIN" "missing or not an exact x.y.z pin: ${GH_VALUE:-<missing>}"
+fi
+GH_N="$(awk '/^gh_install\(\)/,/^}$/' "${STARTUP}" | grep -cE '^ *sha256="[0-9a-f]{64}"' || true)"
+if [[ "${GH_N}" == 4 ]]; then
+  pass "gh sha256" "4 platform hashes, all 64-char hex"
+else
+  fail "gh sha256" "expected 4 valid platform hashes, got ${GH_N}"
+fi
+
 # 6c. OZ_PIN + the per-arch sha256s in oz_install(): the pin is the exact
 # oz-stable package version (dotted, ending in .stable.NN) and both Linux
 # hashes must be 64-char hex.

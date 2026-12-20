@@ -17,8 +17,9 @@
 #     ensure_archive_tools (dnf-installs tar/gzip as non-root via sudo); RUN 2
 #     covers its already-present short-circuit
 #   - RUN 1: fresh run, no RWX_ACCESS_TOKEN: rwx, infisical, resend, railway, hookdeck, sentry-cli,
-#     wrangler, entire (+ git-remote-entire), uv and python3.13 resolve under /usr/local/bin at
-#     their pins, /usr/bin/python3 stays 3.9, dnf still works, the no-token WARN
+#     gh, wrangler, entire (+ git-remote-entire), uv and python3.13 resolve under /usr/local/bin at
+#     their pins (jq/rg/git-lfs via the dnf base-tools stage; gh stays unauthenticated),
+#     /usr/bin/python3 stays 3.9, dnf still works, the no-token WARN
 #     row is present, and there are no FAIL rows. Dropped stages (roborev, pi,
 #     pytools) must NOT appear.
 #   - RUN 2: idempotent re-run: no FAIL rows, no ~/.local/bin fallback, reuse rows.
@@ -103,7 +104,7 @@ case "${RUN1_OUTPUT}" in
 *" | FAIL |"*) fail "fresh run recorded FAIL row(s)" ;;
 esac
 case "${RUN1_OUTPUT}" in *"RWX_ACCESS_TOKEN not set"*) ;; *) fail "fresh run missing the no-token WARN row" ;; esac
-for stage in rwx infisical resend railway hookdeck sentry-cli hotdata wrangler entire oz python3.13 uv; do
+for stage in rwx infisical resend railway hookdeck sentry-cli hotdata gh base-tools wrangler entire oz python3.13 uv; do
   case "${RUN1_OUTPUT}" in *" ${stage} | PASS |"*) ;; *) fail "fresh run missing a PASS row for ${stage}" ;; esac
 done
 for gone in roborev pi pytools python3.11; do
@@ -150,6 +151,15 @@ su - sandbox-user -c "
   out=\"\$(hotdata --version 2>&1)\" || true
   printf '%s' \"\${out}\" | grep -q \"\$(pin HOTDATA_PIN)\" || fail \"hotdata does not report the pin: \${out}\"
   hotdata --help >/dev/null 2>&1 || fail \"hotdata --help failed\"
+
+  at_local_bin gh
+  out="\$(gh --version 2>&1)" || true
+  printf '%s' "\${out}" | grep -q "gh version \$(pin GH_PIN)" || fail "gh does not report the pin: \${out}"
+  gh auth status >/dev/null 2>&1 && fail "gh must be unauthenticated in the tokenless test run" || true
+
+  command -v jq >/dev/null || fail "jq missing after startup: base-tools stage did not install it"
+  command -v rg >/dev/null || fail "rg missing after startup: base-tools stage did not install it"
+  git lfs version >/dev/null 2>&1 || fail "git-lfs missing after startup: base-tools stage did not install it"
 
   at_local_bin wrangler
   out=\"\$(wrangler --version 2>&1)\" || true

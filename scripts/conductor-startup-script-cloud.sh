@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2312  # $(...) in assignments and rows: stage failures surface through the stages' own || returns and the summary, not by killing the script mid-row
 # The single Conductor workspace startup script: the sandbox CLIs agents
-# call directly (rwx + auth, infisical, resend, railway, hookdeck, sentry-cli, wrangler, entire, beacon, uv) plus Python 3.13.
+# call directly (rwx + auth, infisical, resend, railway, hookdeck, sentry-cli, gh, wrangler, entire, beacon, uv) plus Python 3.13 and the dnf base tools (jq, ripgrep, git-lfs).
 # Code-dev tooling (roborev, pytest, reflex, ruff, pyright, pyrefly, trunk)
 # is NOT installed here; it runs as RWX tasks (issue #185, see
 # skills/conductor-startup-script).
@@ -19,7 +19,7 @@
 #      the locked project references gtm-sdk/cli; no consumer path is assumed.
 #
 # Also: gtm-linear/gtm-attio (uv pip) after uv.
-# Stages: rwx (pinned, checksum-verified) -> infisical -> resend -> railway -> hookdeck -> sentry-cli -> hotdata -> wrangler (npm) -> entire
+# Stages: rwx (pinned, checksum-verified) -> infisical -> resend -> railway -> hookdeck -> sentry-cli -> hotdata -> gh (pinned, checksum-verified) -> wrangler (npm) -> entire
 # (with git-remote-entire, which git needs on PATH for entire:// remotes) ->
 # python3.13 installed ALONGSIDE 3.9 via dnf on AL2023 (SKIP elsewhere) ->
 # uv (pinned, checksum-verified) -> oz (pinned oz-stable .deb, unpacked without
@@ -27,7 +27,7 @@
 # recovery -> rwx auth (token validated BEFORE it is persisted, so a bad token
 # never overwrites a good one).
 #
-# Pins: RWX_PIN/INFISICAL_PIN/RESEND_PIN/RAILWAY_PIN/HOOKDECK_PIN/SENTRY_CLI_PIN/HOTDATA_PIN/WRANGLER_PIN/ENTIRE_PIN (fallback only)/OZ_PIN/UV_PIN and every sha256
+# Pins: RWX_PIN/INFISICAL_PIN/RESEND_PIN/RAILWAY_PIN/HOOKDECK_PIN/SENTRY_CLI_PIN/HOTDATA_PIN/GH_PIN/WRANGLER_PIN/ENTIRE_PIN (fallback only)/OZ_PIN/UV_PIN and every sha256
 # are the single in-repo home of those constants; scripts/validate-pins.sh
 # checks them (uv is also cross-checked against envs/prebuilt and
 # envs/floxhub-provision). Bump: new pin + sha256s from the release's
@@ -769,6 +769,103 @@ hotdata_install() {
   record PASS hotdata "v${HOTDATA_PIN} (${path})"
 }
 
+# --- gh (GitHub CLI) ----------------------------------------------------------
+# Pinned release archive (tar.gz on Linux, zip on macOS), fail-closed sha256
+# from `gh release view v<pin> -R cli/cli --json assets`. Reuse-if-present.
+# Auth is the GH_TOKEN env var, which gh reads itself; it is never read,
+# written or printed here (gh-auth stage below only validates it).
+GH_PIN="2.108.0"
+
+gh_install() {
+  if command -v gh >/dev/null 2>&1; then
+    record PASS gh "reused $(command -v gh) ($(gh --version 2>&1 | head -1 || true))"
+    return 0
+  fi
+  local asset sha256 is_zip=0
+  case "$(uname -s)-$(uname -m)" in
+  Linux-x86_64)
+    asset="gh_${GH_PIN}_linux_amd64.tar.gz"
+    sha256="09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e"
+    ;;
+  Linux-aarch64)
+    asset="gh_${GH_PIN}_linux_arm64.tar.gz"
+    sha256="46bb1b078dc84ce817b6a14dc1eeb3e1d7c7e6c16f61a84b73ed8a2f4466df02"
+    ;;
+  Darwin-arm64)
+    asset="gh_${GH_PIN}_macOS_arm64.zip"
+    sha256="1d64e18a3b08c9c22109179b4c7e71efee59851afdcf36a67f0dbedbb77dc509"
+    is_zip=1
+    ;;
+  Darwin-x86_64)
+    asset="gh_${GH_PIN}_macOS_amd64.zip"
+    sha256="6cbee34b495083414c5d24539741b1cd0628ac96f8ee1007ca205f1a4a3f50c4"
+    is_zip=1
+    ;;
+  *)
+    log "error: no pinned gh asset for $(uname -s)-$(uname -m)"
+    return 1
+    ;;
+  esac
+  local dir="${WORK}/gh"
+  mkdir -p "${dir}"
+  if ! curl -fsSLo "${dir}/${asset}" "https://github.com/cli/cli/releases/download/v${GH_PIN}/${asset}"; then
+    return 1
+  fi
+  if ! checksum_verify "${sha256}" "${dir}/${asset}"; then
+    return 1
+  fi
+  local src="${dir}/${asset%.tar.gz}/bin/gh"
+  if [[ ${is_zip} == 1 ]]; then
+    src="${dir}/${asset%.zip}/bin/gh"
+    if ! command -v unzip >/dev/null 2>&1; then
+      log "error: unzip is required to unpack the macOS gh archive"
+      return 1
+    fi
+    if ! unzip -q -o "${dir}/${asset}" -d "${dir}" || [[ ! -x "${src}" ]]; then
+      log "error: gh archive did not yield an executable ${asset%.zip}/bin/gh"
+      return 1
+    fi
+  elif ! tar -xzf "${dir}/${asset}" -C "${dir}" || [[ ! -x "${src}" ]]; then
+    log "error: gh tarball did not yield an executable ${asset%.tar.gz}/bin/gh"
+    return 1
+  fi
+  local path
+  path="$(install_bin "${src}" gh || true)"
+  if [[ -z "${path}" ]]; then
+    log "error: could not place the gh binary in a bin directory"
+    return 1
+  fi
+  note_placement "${path}"
+  hash -r 2>/dev/null || true
+  if ! gh --version >/dev/null 2>&1; then
+    log "error: installed gh binary failed its version check"
+    return 1
+  fi
+  record PASS gh "v${GH_PIN} (${path})"
+}
+
+# Validate GH_TOKEN/GITHUB_TOKEN via gh itself; never print the token. A
+# missing or rejected token is a WARN (gh still works unauthenticated for
+# public reads), matching the sentry-cli posture.
+gh_auth() {
+  if ! command -v gh >/dev/null 2>&1; then
+    record SKIP gh-auth "gh not installed — skipping auth (see the gh install row above)"
+    return 0
+  fi
+  if [[ -n "${GH_TOKEN:-}" || -n "${GITHUB_TOKEN:-}" ]]; then
+    if gh auth status >/dev/null 2>&1; then
+      record PASS gh-auth "GH_TOKEN validated (gh auth status)"
+    else
+      record WARN gh-auth "GH_TOKEN/GITHUB_TOKEN rejected — gh auth status failed (expired or wrong scope?)"
+    fi
+  elif gh auth status >/dev/null 2>&1; then
+    record PASS gh-auth "no GH_TOKEN, but an existing gh login validated (gh auth status)"
+  else
+    record WARN gh-auth "GH_TOKEN not set — gh installed but unauthenticated; set GH_TOKEN in Conductor environment variables"
+  fi
+  return 0
+}
+
 # --- wrangler (Cloudflare CLI) ----------------------------------------------
 # Exact-version npm install (npm checks the registry integrity hash). Needs an
 # existing Node >= 22.12 and npm; without them the stage WARNs, since this
@@ -1481,6 +1578,53 @@ ensure_archive_tools() {
   hash -r 2>/dev/null || true
 }
 
+# --- base tools (jq, ripgrep, git-lfs) ---------------------------------------
+# The small utilities every agent shell reaches for, and bare AL2023 omits:
+# jq (JSON in every API runbook), rg (ripgrep) and git-lfs. dnf packages on
+# the AL2023 class (same root/sudo gating as python313_stage); elsewhere
+# (macOS, no dnf, no sudo) the stage SKIPs with the missing names, since
+# there is no pinned-binary fallback in this script for them.
+base_tools_stage() {
+  local missing="" detail=""
+  command -v jq >/dev/null 2>&1 || missing="${missing} jq"
+  command -v rg >/dev/null 2>&1 || missing="${missing} ripgrep"
+  git lfs version >/dev/null 2>&1 || missing="${missing} git-lfs"
+  if [[ -z "${missing}" ]]; then
+    record PASS base-tools "jq $(jq --version 2>&1 | head -1 || true); $(rg --version 2>&1 | head -1 || true); $(git lfs version 2>&1 | head -1 || true)"
+    return 0
+  fi
+  if [[ "$(uname -s)" != "Linux" ]] || ! command -v dnf >/dev/null 2>&1; then
+    record SKIP base-tools "missing:${missing} — no dnf on $(uname -s); install jq/ripgrep/git-lfs with your package manager, continuing"
+    return 0
+  fi
+  local sudo_cmd=""
+  if [[ "$(id -u)" != 0 ]]; then
+    if command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+      sudo_cmd="sudo"
+    else
+      record SKIP base-tools "missing:${missing} — no root or passwordless sudo; cannot dnf-install here, continuing"
+      return 0
+    fi
+  fi
+  log "installing base tools via dnf:${missing}"
+  # shellcheck disable=SC2086 # ${missing} is a space-separated package list built above
+  if ! ${sudo_cmd} dnf install -y ${missing}; then
+    log "error: dnf install of base tools failed (${missing})"
+    return 1
+  fi
+  hash -r 2>/dev/null || true
+  local still=""
+  command -v jq >/dev/null 2>&1 || still="${still} jq"
+  command -v rg >/dev/null 2>&1 || still="${still} ripgrep"
+  git lfs version >/dev/null 2>&1 || still="${still} git-lfs"
+  if [[ -n "${still}" ]]; then
+    log "error: base tools still missing after dnf install:${still}"
+    return 1
+  fi
+  detail="jq $(jq --version 2>&1 | head -1 || true); $(rg --version 2>&1 | head -1 || true); $(git lfs version 2>&1 | head -1 || true)"
+  record PASS base-tools "${detail}"
+}
+
 # --- run -------------------------------------------------------------------
 # Every stage failure is fatal: a missing sandbox CLI fails setup loudly, but
 # every stage still runs and reports before the deferred exit (issue #185).
@@ -1495,6 +1639,9 @@ if railway_install; then :; else record FAIL railway "provisioning failed — se
 if hookdeck_install; then :; else record FAIL hookdeck "provisioning failed — see messages above"; FAILED=1; fi
 if sentry_cli_install; then :; else record FAIL sentry-cli "provisioning failed — see messages above"; FAILED=1; fi
 if hotdata_install; then :; else record FAIL hotdata "provisioning failed — see messages above"; FAILED=1; fi
+if gh_install; then :; else record FAIL gh "provisioning failed — see messages above"; FAILED=1; fi
+gh_auth
+if base_tools_stage; then :; else record FAIL base-tools "provisioning failed — see messages above"; FAILED=1; fi
 if wrangler_install; then :; else record FAIL wrangler "provisioning failed — see messages above"; FAILED=1; fi
 # entire: operator-driven `entire enable` is never run here (a per-repo decision); entire_auth below only logs in.
 if entire_install; then :; else record FAIL entire "provisioning failed — see messages above"; FAILED=1; fi
