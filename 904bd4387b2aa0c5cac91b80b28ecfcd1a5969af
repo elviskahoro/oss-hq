@@ -1,0 +1,20 @@
+ci/dispatch_issues.py
+  s_50bf489969ea85::t_9924b47c9fe875 44-64
+  s_50bf489969ea85::t_5ff6a4037bd3f4 73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "904bd4387b2aa0c5cac91b80b28ecfcd1a5969af",
+  "prompts": {},
+  "sessions": {
+    "s_50bf489969ea85": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "73ec6f81-f867-4ca2-ad1f-be61863aa320",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}

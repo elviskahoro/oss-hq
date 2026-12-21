@@ -1,0 +1,23 @@
+.rwx/dispatch-issues.yml
+  s_50bf489969ea85::t_d2e5f0a17a1c3c 3,14,49
+ci/dispatch_issues.py
+  s_50bf489969ea85::t_7c063940a24b10 5,12-13,95-102,120-121
+ci/main.py
+  s_50bf489969ea85::t_2bd54d1d541ea7 46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d0dc70967e07b75b886b7e303e301bc7c75741fe",
+  "prompts": {},
+  "sessions": {
+    "s_50bf489969ea85": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "73ec6f81-f867-4ca2-ad1f-be61863aa320",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}

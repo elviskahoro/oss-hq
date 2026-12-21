@@ -1,0 +1,18 @@
+rwx-packages/cloudflare-image/rwx-package.yml
+  h_2de9cc37cded86 1-150
+.rwx/cloudflare-image.yml
+  h_2de9cc37cded86 1-58
+rwx-packages/cloudflare-image/README.md
+  h_2de9cc37cded86 1-80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a34de2e645e2705d8e2497b8655f44314f30df17",
+  "prompts": {},
+  "humans": {
+    "h_2de9cc37cded86": {
+      "author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}

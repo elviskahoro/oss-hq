@@ -1,0 +1,25 @@
+tests/test_claims_report.py
+  s_84bbbf898237d9::t_a8086266c7acd2 1-57
+.rwx/claims-report.yml
+  s_84bbbf898237d9::t_a8086266c7acd2 1-33
+ci/claims_report.py
+  s_84bbbf898237d9::t_45f2372ec70eec 1-116
+AGENTS.md
+  s_84bbbf898237d9::t_a7a14a74c9c1e4 60-63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "bab8d53492884434cf297a71b322dbb1d83b25c9",
+  "prompts": {},
+  "sessions": {
+    "s_84bbbf898237d9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3626a63a-1ab1-4378-8716-4a99d3a65ce7",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}

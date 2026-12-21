@@ -1,0 +1,23 @@
+prompts/rwx-create-pull-request.md
+  s_2f92835d011e3f::t_36bd4095f54a9c 1-47
+.rwx/update-rwx-packages.yml
+  s_2f92835d011e3f::t_36bd4095f54a9c 1-45
+prompts/README.md
+  s_2f92835d011e3f::t_36bd4095f54a9c 20-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "4cdfb7393e212b957dd09b0ae534703a2662a156",
+  "prompts": {},
+  "sessions": {
+    "s_2f92835d011e3f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a8993fb0-cc80-4453-bc1f-5d86b897aa48",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}
