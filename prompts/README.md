@@ -22,6 +22,10 @@ Three kinds of content live here:
   `rwx-cloudflare-image.md` (build natively on RWX and push to the
   Cloudflare container registry via the `elviskahoro/cloudflare-image`
   package; sample `.rwx/cloudflare-image.yml`).
+  `rwx-kernel-browser.md` (run Playwright/Puppeteer browser tests on RWX
+  against a fast Kernel cloud Chromium session via the
+  `elviskahoro/kernel-browser` package, no local browser download;
+  sample `.rwx/kernel-browser.yml`).
 
 ## Why this exists
 
