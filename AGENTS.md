@@ -104,6 +104,10 @@ Repos should hold pointers, not copies: `install-conductor-prompts.py --pointers
 
 [`.rwx/notification-log.yml`](.rwx/notification-log.yml) (Dagger pipeline [`ci/notification_log.py`](ci/notification_log.py)) is the template for an RWX notification dispatch definition: a `dispatch` trigger with a required `notification` param, which RWX needs before a notification can start a run. It only logs the payload (no secrets, no side effects). Copied from SanhedrinTech/isabel-may#187. Adopt it by pointing an agent at [`prompts/rwx-notification-dispatch.md`](prompts/rwx-notification-dispatch.md) (or copy both files and change the clone URL), then attach it in the RWX UI under Delivery methods > Dispatch run > notification-log. Test: `rwx run .rwx/notification-log.yml --wait --init notification='{"eventName":"run_completed","runId":"x"}'`.
 
+### Cloudflare image template
+
+[`rwx-packages/cloudflare-image/`](rwx-packages/cloudflare-image/) (`elviskahoro/cloudflare-image`, published 1.0.0) builds an OCI image natively on RWX from the caller's tasks and pushes it to `registry.cloudflare.com/<account>/<repo>:<tag>` with short-lived credentials minted via the Cloudflare API. Thin wrapper: [`.rwx/cloudflare-image.yml`](.rwx/cloudflare-image.yml). The shared `cloudflare-image` RWX vault (unlocked) holds `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` (also in Infisical `/cloudflare`); other repos need `rwx vaults access allow` per repo. Adopt it by pointing an agent at [`prompts/rwx-cloudflare-image.md`](prompts/rwx-cloudflare-image.md). Test: `rwx run .rwx/cloudflare-image.yml --wait` (proven live: image listed by `wrangler containers images list`).
+
 ### Tach fork submodule
 
 [`tach/`](tach) is a submodule of our fork `elviskahoro/tach` (`upstream` remote = `gauge-sh/tach`). Work on a branch inside it, push there, then commit the pointer bump here. `tach/**` is excluded from tach and trunk.

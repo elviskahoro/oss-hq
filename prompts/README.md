@@ -19,6 +19,9 @@ Three kinds of content live here:
   definition from the oss-hq template).
   `rwx-create-pull-request.md` (open pull requests from an RWX run; sample
   `.rwx/update-rwx-packages.yml`).
+  `rwx-cloudflare-image.md` (build natively on RWX and push to the
+  Cloudflare container registry via the `elviskahoro/cloudflare-image`
+  package; sample `.rwx/cloudflare-image.yml`).
 
 ## Why this exists
 
