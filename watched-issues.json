@@ -27,6 +27,8 @@
     { "repo": "elviskahoro/mojo-otel", "number": 81, "why": "Follow-up: port OTAP e2e tests to Rust (mojo-otel#4, oss-hq#287)" },
     { "repo": "elviskahoro/mojo-otel", "number": 82, "why": "PR adding the Rust e2e test for METRIC_ATTRS findings (mojo-otel#4, oss-hq#287)" },
     { "repo": "open-telemetry/otel-arrow", "number": 5160, "why": "Our fix PR for otel-arrow#5158/#5159 (fork elviskahoro/otel-arrow@metrics-attrs-fixes); when merged and released, point mojo-otel scripts/build_dfe.sh back at upstream (mojo-otel#4)" },
+    { "repo": "elviskahoro/mojo-otel", "number": 20, "why": "Background export thread blocked on upstream Mojo thread/mutex API (modular/modular#8140); cooperative tick() shipped instead; revisit when a stable API lands" },
+    { "repo": "modular/modular", "number": 8140, "why": "Filed by us; stable stdlib thread + mutex API requested for background export (mojo-otel#20); when it lands, implement the threaded flusher behind background_interval_ms" },
     { "repo": "hotdata-dev/cli", "number": 410, "why": "Filed by us; hotdata-dev tracker" },
     { "repo": "hotdata-dev/cli", "number": 409, "why": "Filed by us; hotdata-dev tracker" },
     { "repo": "hotdata-dev/cli", "number": 408, "why": "Filed by us; hotdata-dev tracker" },
