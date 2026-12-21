@@ -230,7 +230,13 @@ git log "origin/<confirmed-base>"..HEAD --oneline
 
 **Roborev reviews the diff; it does not execute the test suite.** While developing, run a focused local test for the changed files when it helps (for example `uv run pytest tests/<mirrored-path>` in a uv-based Python repo); that is optional verification, not a gate. If a test fails, fold the fix into the same commit (Step 3/4) before roborev.
 
-**Hard gate: do not publish or move toward `git push` until Roborev reports clean, or the user explicitly accepts the reported findings. Exception: if Roborev is unavailable (no verdict because of infrastructure, e.g. 402 insufficient AI Gateway credit, auth, or dispatch failure), skip it automatically and continue without asking; disclose it as `unavailable (reason)`.** The original PR request alone does not accept findings. This applies even if the change feels trivial, even if the diff is one line, and even if the user has not asked for review explicitly. A preview-only request stops before this review; an authorized publish request runs it before pushing.
+**Hard gate: do not publish or move toward `git push` until Roborev reports clean, or the user explicitly accepts the reported findings. Exception: if Roborev is unavailable (no verdict because of infrastructure, e.g. 402 insufficient AI Gateway credit, auth, or dispatch failure), skip it automatically and continue without asking; disclose it as `unavailable (reason)`.** The original PR request alone does not accept findings. This applies even if the change feels trivial, even if the diff is one line, and even if the user has not asked for review explicitly. A preview-only request stops before this review; an authorized publish request runs it before the first push.
+
+**Reruns are for structure or design changes, not for fixing failed checks.** The gate above requires one clean Roborev run before the first push. After that — when pushing follow-up fixes to an already-open PR, or any later push — compare the delta since the last clean Roborev run (`git diff <last-reviewed-sha>..HEAD`) and decide by what the delta *does*:
+
+- **Do not rerun** if the delta only fixes failed checks: linter/formatter fixes, test-only changes (assertions, fixtures, snapshots), or CI/check-configuration fixes. The earlier clean verdict stands; report it as-is (for example, `clean after 1 fix round; not rerun — lint/test-only fixes since`).
+- **Rerun** `rwx run .rwx/roborev.yml --wait` if the delta changes structure or design: product logic or behavior, a public interface/API, architecture or module boundaries, or a design decision. A check fix that changes runtime behavior is a logic change, not a check-only fix — rerun.
+- **Mixed or unclear delta: rerun.** When in doubt, the rerun is cheap and a missed design change is not.
 
 With the squashed commit in place but the branch still local, run an AI code review with roborev so findings surface before publication and before GitHub sees the diff. Roborev runs only through its dispatch-only RWX pipeline:
 
@@ -292,7 +298,7 @@ Closes #NNN
 <Reasoning, not output. "Exercised X path with Y inputs because Z is the highest-risk surface." If full unit coverage exists and the change is small/obvious, skip this section.>
 
 ## Roborev
-<Required, never drop. One of: "clean after N fix rounds", "unavailable (reason)" or "findings remain (N)". `findings remain (N)` needs explicit user acceptance before publishing; `unavailable (reason)` does not, but must be stated here. List any findings the user accepted.>
+<Required, never drop. One of: "clean after N fix rounds", "clean after N fix rounds; not rerun — lint/test-only fixes since the last clean run" (Step 5's delta test), "unavailable (reason)" or "findings remain (N)". `findings remain (N)` needs explicit user acceptance before publishing; `unavailable (reason)` does not, but must be stated here. List any findings the user accepted.>
 
 ## Checks
 <Required, never drop. Filled in after Step 13: "all green (gh pr checks <n>)" or the pending/failing checks and why. Never "none yet": watch until they report.>
@@ -355,13 +361,13 @@ If Step 2 identified a GitHub issue this PR addresses, carry its disposition for
 
 ### Step 10: Update against the latest base without rewriting published history
 
-For an unpublished branch, rebase onto `origin/<confirmed-base>` so conflicts surface locally before the first push. For a published branch, preserve its history: do not rebase. If it needs the latest base, merge `origin/<confirmed-base>` into the branch; otherwise skip this step. After any rebase or merge, run the relevant checks and `rwx run .rwx/roborev.yml --wait` on the updated history before pushing. If that review finds issues, follow the Step 4–5 fix, squash, and review loop for unpublished branches or preserve follow-up commits for published branches. This step runs only after an authorized publish request; preview-only requests stop at Step 8. This is the final step before pushing.
+For an unpublished branch, rebase onto `origin/<confirmed-base>` so conflicts surface locally before the first push. For a published branch, preserve its history: do not rebase. If it needs the latest base, merge `origin/<confirmed-base>` into the branch; otherwise skip this step. After any rebase or merge, run the relevant checks before pushing; rerun `rwx run .rwx/roborev.yml --wait` only when the update changed the reviewed content beyond a clean, conflict-free replay of the same diff — conflict resolutions, or a delta that fails Step 5's structure/design test, always rerun. If that review finds issues, follow the Step 4–5 fix, squash, and review loop for unpublished branches or preserve follow-up commits for published branches. This step runs only after an authorized publish request; preview-only requests stop at Step 8. This is the final step before pushing.
 
 Rebasing a branch that is already on a remote would rewrite published history and require a force-push (`--force-with-lease`), which you do without asking.
 
 Run `git fetch origin` (stop if it fails), then `git rebase origin/<confirmed-base>` for an unpublished branch, or `git merge origin/<confirmed-base>` for a published branch that needs a base update.
 
-- If the rebase or merge is clean, run `rwx run .rwx/roborev.yml --wait`, then proceed to Step 11. If it hits conflicts, **stop and surface them to the user.** Resolve them (or have the user resolve them), then rerun `rwx run .rwx/roborev.yml --wait` so the review reflects the updated history. Never skip or abandon conflicting changes silently.
+- If the rebase or merge is clean and replays the already-reviewed diff unchanged, proceed to Step 11 without a rerun (Step 5's delta test). If it hits conflicts, **stop and surface them to the user.** Resolve them (or have the user resolve them), then rerun `rwx run .rwx/roborev.yml --wait` so the review reflects the updated history. Never skip or abandon conflicting changes silently.
 - If no base update is needed, proceed to Step 11.
 
 ### Step 11: Push the branch
@@ -457,7 +463,7 @@ Threads from roborev and humans must not stay open once the issue they raise is 
 Always watch the checks yourself; never ask the user whether to run `gh pr checks --watch`, and never report "no checks yet" as a stopping point. Merging is never automatic, but getting the checks green is part of creating the PR — don't hand back a PR with red or pending CI and wait to be told to fix it. **Loop until every RWX pipeline passes**, and until `pullfrog-approval` passes: no stopping after one green run or one fix. After the PR is open, loop:
 
 1. Wait for checks with `gh pr checks <pr-number> --watch --fail-fast` (or poll `gh pr checks <pr-number>` every 30–60s if `--watch` is unavailable). Treat "no checks reported yet" right after pushing as pending and retry for a couple of minutes before concluding there are none.
-2. If an RWX pipeline fails (`rwx results`, `rwx logs`; see `skills/rwx/SKILL.md`, and export the token matching the repo owner first), fix the root cause, re-run it with `rwx run .rwx/<file>.yml --wait --fail-fast`, and repeat until it is green; push the fix. If `pullfrog-approval` fails, don't rerun it or hunt through logs: follow "Fixing `pullfrog-approval`" above, Steps A to G (fix every thread, push, resolve, and comment `@pullfrog` only if it isn't already running). A local commit does not count; an unpushed fix leaves the check failing. For any other failing check, read the failing logs (`gh run view <run-id> --log-failed`), reproduce locally where possible, fix the root cause, run the relevant local tests, commit, and push. The branch is now published: prefer follow-up commits, but amending or rebasing is fine when it gives a cleaner history; push rewrites with `--force-with-lease` without asking. Rerun `rwx run .rwx/roborev.yml --wait` if the fix is non-trivial (a failed or missing run is `unavailable (reason)`: proceed without asking, and disclose it).
+2. If an RWX pipeline fails (`rwx results`, `rwx logs`; see `skills/rwx/SKILL.md`, and export the token matching the repo owner first), fix the root cause, re-run it with `rwx run .rwx/<file>.yml --wait --fail-fast`, and repeat until it is green; push the fix. If `pullfrog-approval` fails, don't rerun it or hunt through logs: follow "Fixing `pullfrog-approval`" above, Steps A to G (fix every thread, push, resolve, and comment `@pullfrog` only if it isn't already running). A local commit does not count; an unpushed fix leaves the check failing. For any other failing check, read the failing logs (`gh run view <run-id> --log-failed`), reproduce locally where possible, fix the root cause, run the relevant local tests, commit, and push. The branch is now published: prefer follow-up commits, but amending or rebasing is fine when it gives a cleaner history; push rewrites with `--force-with-lease` without asking. Do **not** rerun `rwx run .rwx/roborev.yml --wait` merely because a check fix was pushed: rerun only when the delta since the last clean run changes structure or design (Step 5's delta test), not for linter/formatter or test-only fixes. When a rerun is needed and it fails or is missing, that is `unavailable (reason)`: proceed without asking, and disclose it.
 3. After each push, resolve the review threads your fix addressed (see "Resolve review comments you have addressed" above) and check for newly posted review comments; fix and resolve those too.
 4. Go back to step 1 with the new run.
 
@@ -637,7 +643,7 @@ What's wrong: the Summary paraphrases the diff, the Test plan has no reasoning, 
 
 ## Red flags (stop and rethink)
 
-- **About to `git push` without running `rwx run .rwx/roborev.yml --wait` first.** This is the repository-wide roborev gate defined in the repo's agent instructions; no PR should skip it.
+- **About to make the first `git push` without running `rwx run .rwx/roborev.yml --wait` first.** This is the repository-wide roborev gate defined in the repo's agent instructions; no PR should skip it. Later pushes that only fix failed checks (linters, tests) do not rerun it — see Step 5's delta test.
 - **About to `git push` with more commits than the PR needs.** Squash to a coherent set first (Step 4); don't rely on GitHub's "Squash and merge" button to clean up history before review.
 - Drafting a PR with no Linear ticket, no design artifact, and no conversation-derived motivation.
 - Writing more than 3 paragraphs in Why. If you need that much, the work is probably two PRs.
