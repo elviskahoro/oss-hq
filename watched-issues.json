@@ -5,7 +5,6 @@
     { "repo": "elviskahoro/sdk-python-linear", "number": 200, "why": "Gated on strawberry#4758 merge + release; provisional retest at 4c19d9f passed (codegen, --check, 696 tests), rerun on released version before dropping OPAQUE_INPUTS" },
     { "repo": "strawberry-graphql/strawberry", "number": 4761, "why": "Escapes Python keywords in generated fields (in/and/or/not in Linear filters); local scripts/pydantic_plugin.py workaround until it lands (sdk-python-linear#200)" },
     { "repo": "strawberry-graphql/strawberry", "number": 4735, "why": "Field arguments dropped; BUG-6/7 workaround in scripts/codegen.py (sdk-python-linear#147)" },
-    { "repo": "strawberry-graphql/strawberry", "number": 4734, "why": "Enum default emitted before the enum; BUG-5 workaround in scripts/codegen.py (sdk-python-linear#147)" },
     { "repo": "strawberry-graphql/strawberry", "number": 4090, "why": "Directive definitions, option 1 (ignore); competes with #4093; BUG-1 (sdk-python-linear#147)" },
     { "repo": "strawberry-graphql/strawberry", "number": 4093, "why": "Directive definitions, option 2 (generate); competes with #4090; BUG-1 (sdk-python-linear#147)" },
     { "repo": "strawberry-graphql/strawberry", "number": 4543, "why": "Keyword enum values emit invalid Python; BUG-3 (sdk-python-linear#147)" },
