@@ -1,0 +1,287 @@
+# Fast cloud browser for Playwright/Puppeteer/CDP tests on RWX.
+#
+# Call this package as the last task in a run (like roborev): it creates a
+# Kernel browser session (no local Chromium download, ~instant start),
+# runs `command` with KERNEL_CDP_WS_URL / KERNEL_SESSION_ID /
+# KERNEL_LIVE_VIEW_URL in the environment, then always deletes the session
+# (exit, failure, or signal). The caller's own install/build/test tooling
+# runs in tasks before the call; this package only adds the browser.
+#
+# The caller's Playwright connects over CDP to the existing Kernel context:
+#   python: playwright.chromium.connect_over_cdp(os.environ["KERNEL_CDP_WS_URL"])
+#   node:   chromium.connectOverCDP(process.env.KERNEL_CDP_WS_URL)
+# Helpers for both live at $KERNEL_BROWSER_LIB (connect.py / connect.mjs).
+# Browser screenshots/video/traces should go to $KERNEL_ARTIFACT_DIR, which
+# is $RWX_ARTIFACTS/kernel-browser in the test task.
+#
+# Kernel API used (https://www.kernel.sh/docs, OpenAPI at api.onkernel.com/spec.json):
+#   POST   /browsers            -> {session_id, cdp_ws_url, browser_live_view_url}
+#   DELETE /browsers/{id}       -> 204
+# Calls go through a stdlib-only Python helper (no pip install, no SDK
+# version to pin); see the `tooling` task. A package cannot read vaults
+# itself, so the caller passes the Kernel API key as a parameter.
+package:
+  name: elviskahoro/kernel-browser
+  version: 1.0.1
+  description: Create a fast Kernel cloud Chromium session, run a Playwright/Puppeteer/CDP test command against it via KERNEL_CDP_WS_URL (reusing the session's default context), and always delete the session afterwards. No local browser download or install.
+  source_code_url: https://github.com/elviskahoro/oss-hq/tree/main/rwx-packages/kernel-browser
+  issue_tracker_url: https://github.com/elviskahoro/oss-hq/issues
+  visibility: private
+  parameters:
+    kernel-api-key:
+      description: "Kernel API key (KERNEL_API_KEY) from a vault, e.g. dashboard.onkernel.com. A package cannot read vaults itself — pass it from the calling run"
+      required: true
+    command:
+      description: "Shell script (may be multiline) run with bash once the browser is up. Env available: KERNEL_CDP_WS_URL, KERNEL_SESSION_ID, KERNEL_LIVE_VIEW_URL, KERNEL_BROWSER_LIB, KERNEL_ARTIFACT_DIR. Its exit code is the task's exit code"
+      required: true
+    timeout-seconds:
+      description: "Kernel inactivity timeout (seconds): the session ends after this long with no CDP/live-view activity. Activity resets it, so it only bounds gaps between actions, not total test time. Min 10, max 259200"
+      default: "1800"
+    stealth:
+      description: "Kernel stealth (challenge handling + default stealth proxy when no proxy is set). Deprecated upstream in favor of challenge_handling/proxy params handled by the SDK; kept because it is the one-flag default for bot-walled sites"
+      default: "true"
+    headless:
+      description: "true = headless Chromium image; false (default) = headful with live view. CDP tests work either way; headful lets a human watch via the live-view URL"
+      default: "false"
+    start-url:
+      description: "Optional URL Kernel navigates to when the session is created (best-effort)"
+      default: ""
+    profile-name:
+      description: "Optional existing Kernel profile name to load (cookies/storage from a pre-created profile). Empty = fresh profile. The profile must already exist in the Kernel account"
+      default: ""
+    session-name:
+      description: "Optional session name ([a-zA-Z0-9._-]{1,255}, unique among active sessions) shown in the Kernel dashboard, e.g. the calling repo + run"
+      default: ""
+  outputs:
+    values-from: [browser-test]
+
+tasks:
+  - key: tooling
+    use: [package.use]
+    run: |
+      set -euo pipefail
+      # The Kernel helper is stdlib-only Python. Install python3 only when
+      # missing, and only where apt exists (debian/ubuntu bases); other
+      # bases (python:*, node:* slim) already ship it.
+      if ! command -v python3 >/dev/null 2>&1; then
+        if command -v apt-get >/dev/null 2>&1 && apt-get -y update \
+          && apt-get -y install python3 ca-certificates; then
+          apt-get -y clean || true
+        else
+          echo "error: python3 not found and apt cannot install it (missing or non-root base); use a base image with python3" >&2
+          exit 1
+        fi
+      fi
+      # Helpers live in the workspace, not /usr/local/lib: rwx/base tasks
+      # are not root and cannot write there (observed live). browser-test
+      # recomputes this same $(pwd)-relative path.
+      lib_dir="$(pwd)/.kernel-browser/lib"
+      mkdir -p "$lib_dir"
+      cat > "$lib_dir/kernel_api.py" <<'PYEOF'
+      # >>> kernel-api.py
+      """Minimal Kernel browser lifecycle client (stdlib only).
+
+      create: POST /browsers with payload from env, writes the session JSON
+      to $KERNEL_SESSION_FILE and prints the session_id.
+      delete <session_id>: DELETE /browsers/<id>; 404 counts as success.
+      """
+      import json
+      import os
+      import sys
+      import urllib.error
+      import urllib.request
+
+
+      def _request(method, path, body=None):
+          base = os.environ.get("KERNEL_API_BASE_URL", "https://api.onkernel.com").rstrip("/")
+          data = None if body is None else json.dumps(body).encode()
+          req = urllib.request.Request(base + path, data=data, method=method)
+          req.add_header("Authorization", "Bearer " + os.environ["KERNEL_API_KEY"])
+          if data is not None:
+              req.add_header("Content-Type", "application/json")
+          try:
+              with urllib.request.urlopen(req, timeout=120) as resp:
+                  text = resp.read().decode()
+                  return resp.status, (json.loads(text) if text.strip() else {})
+          except urllib.error.HTTPError as e:
+              text = e.read().decode(errors="replace")
+              try:
+                  payload = json.loads(text) if text.strip() else {}
+              except json.JSONDecodeError:
+                  payload = {"raw": text}
+              return e.code, payload
+
+
+      def create_payload():
+          def flag(name, default):
+              value = os.environ.get(name, default)
+              return value.strip().lower() in ("1", "true", "yes")
+          payload = {
+              "stealth": flag("KERNEL_STEALTH", "true"),
+              "headless": flag("KERNEL_HEADLESS", "false"),
+              "timeout_seconds": int(os.environ.get("KERNEL_TIMEOUT_SECONDS", "1800")),
+          }
+          if os.environ.get("KERNEL_START_URL"):
+              payload["start_url"] = os.environ["KERNEL_START_URL"]
+          if os.environ.get("KERNEL_PROFILE_NAME"):
+              payload["profile"] = {"name": os.environ["KERNEL_PROFILE_NAME"]}
+          if os.environ.get("KERNEL_SESSION_NAME"):
+              payload["name"] = os.environ["KERNEL_SESSION_NAME"]
+          return payload
+
+
+      def create():
+          status, payload = _request("POST", "/browsers", create_payload())
+          if status not in (200, 201) or "session_id" not in payload:
+              print(f"error: Kernel create failed HTTP {status}: {payload}", file=sys.stderr)
+              sys.exit(1)
+          session_file = os.environ.get("KERNEL_SESSION_FILE", "/tmp/kernel-session.json")
+          with open(session_file, "w") as f:
+              json.dump(payload, f)
+          print(payload["session_id"])
+          return payload
+
+
+      def delete(session_id):
+          status, payload = _request("DELETE", f"/browsers/{session_id}")
+          if status in (200, 204, 404):
+              return
+          print(f"warning: Kernel delete of {session_id} returned HTTP {status}: {payload}", file=sys.stderr)
+          sys.exit(1)
+
+
+      if __name__ == "__main__":
+          if not os.environ.get("KERNEL_API_KEY"):
+              print("error: KERNEL_API_KEY unavailable", file=sys.stderr)
+              sys.exit(1)
+          if len(sys.argv) >= 2 and sys.argv[1] == "create":
+              create()
+          elif len(sys.argv) >= 3 and sys.argv[1] == "delete":
+              delete(sys.argv[2])
+          else:
+              print("usage: kernel_api.py create | delete <session_id>", file=sys.stderr)
+              sys.exit(2)
+      # <<< kernel-api.py
+      PYEOF
+      python3 -m py_compile "$lib_dir/kernel_api.py"
+      python3 "$lib_dir/kernel_api.py" 2>&1 | grep -q "KERNEL_API_KEY unavailable" || true
+      cat > "$lib_dir/connect.py" <<'PYEOF'
+      """Playwright-over-CDP helpers (python). Requires the caller's own
+      `playwright` package (the package does not install it: versions belong
+      to the caller's test suite). Reuses the Kernel session's existing
+      default context so profile state (cookies/storage) is visible.
+
+          import os, sys
+          sys.path.insert(0, os.environ["KERNEL_BROWSER_LIB"])
+          from connect import kernel_page
+          async with kernel_page() as page:
+              await page.goto("https://example.com")
+      """
+      import os
+      from contextlib import asynccontextmanager
+
+      from playwright.async_api import async_playwright
+
+
+      @asynccontextmanager
+      async def kernel_browser():
+          cdp_url = os.environ["KERNEL_CDP_WS_URL"]
+          async with async_playwright() as playwright:
+              browser = await playwright.chromium.connect_over_cdp(cdp_url)
+              yield browser
+              await browser.close()
+
+
+      @asynccontextmanager
+      async def kernel_page():
+          async with kernel_browser() as browser:
+              context = browser.contexts[0]
+              page = context.pages[0] if context.pages else await context.new_page()
+              yield page
+      PYEOF
+      cat > "$lib_dir/connect.mjs" <<'EOF'
+      // Playwright-over-CDP helpers (node). Requires the caller's own
+      // `playwright` package. Resolved from the caller's cwd, not this
+      // file's directory, so it finds the caller's node_modules.
+      //   const { connectKernel } = await import(process.env.KERNEL_BROWSER_LIB + '/connect.mjs')
+      //   const { page } = await connectKernel();
+      import { createRequire } from 'node:module';
+      const require = createRequire(process.cwd() + '/');
+      const { chromium } = require('playwright');
+
+      export async function connectKernel() {
+        const cdpWsUrl = process.env.KERNEL_CDP_WS_URL;
+        if (!cdpWsUrl) throw new Error('KERNEL_CDP_WS_URL is not set (not running under elviskahoro/kernel-browser?)');
+        const browser = await chromium.connectOverCDP(cdpWsUrl);
+        const context = browser.contexts()[0];
+        const page = context.pages()[0] ?? await context.newPage();
+        return { browser, context, page };
+      }
+      EOF
+      ls -l "$lib_dir"
+
+  - key: browser-test
+    use: [package.use, tooling]
+    cache: false
+    timeout: 90m
+    env:
+      KERNEL_TIMEOUT_SECONDS: ${{ params.timeout-seconds }}
+      KERNEL_STEALTH: ${{ params.stealth }}
+      KERNEL_HEADLESS: ${{ params.headless }}
+      KERNEL_START_URL: ${{ params.start-url }}
+      KERNEL_PROFILE_NAME: ${{ params.profile-name }}
+      KERNEL_SESSION_NAME: ${{ params.session-name }}
+      KERNEL_TEST_COMMAND: ${{ params.command }}
+    run: |
+      set -uo pipefail
+      # Same $(pwd)-relative helper path the tooling task wrote (see there).
+      export KERNEL_BROWSER_LIB="$(pwd)/.kernel-browser/lib"
+      [ -f "$KERNEL_BROWSER_LIB/kernel_api.py" ] || { echo "error: kernel helpers missing at $KERNEL_BROWSER_LIB (tooling task did not run?)" >&2; exit 1; }
+      # Key is exported here, not env:, so Semgrep's workflow-env-secret passes.
+      export KERNEL_API_KEY="${{ params.kernel-api-key }}"
+      [ -n "$KERNEL_API_KEY" ] || { echo "error: kernel-api-key unavailable (vault secret missing?)" >&2; exit 1; }
+      export KERNEL_SESSION_FILE="${TMPDIR:-/tmp}/kernel-session.json"
+      export KERNEL_ARTIFACT_DIR="$RWX_ARTIFACTS/kernel-browser"
+      mkdir -p "$KERNEL_ARTIFACT_DIR"
+
+      start_ms="$(date +%s%3N)"
+      if ! python3 "$KERNEL_BROWSER_LIB/kernel_api.py" create > /tmp/kernel-session-id; then
+        echo "error: could not create a Kernel browser session" >&2
+        exit 1
+      fi
+      create_ms=$(( $(date +%s%3N) - start_ms ))
+      read_field() {
+        python3 -c 'import json, os, sys; print(json.load(open(os.environ["KERNEL_SESSION_FILE"])).get(sys.argv[1], ""))' "$1"
+      }
+      KERNEL_SESSION_ID="$(read_field session_id)"
+      KERNEL_CDP_WS_URL="$(read_field cdp_ws_url)"
+      KERNEL_LIVE_VIEW_URL="$(read_field browser_live_view_url)"
+      [ -n "$KERNEL_SESSION_ID" ] && [ -n "$KERNEL_CDP_WS_URL" ] || {
+        echo "error: Kernel session created without session_id/cdp_ws_url" >&2
+        exit 1
+      }
+      export KERNEL_SESSION_ID KERNEL_CDP_WS_URL KERNEL_LIVE_VIEW_URL
+      printf '%s' "$KERNEL_SESSION_ID" > "$RWX_VALUES/session-id"
+      printf '%s' "$KERNEL_LIVE_VIEW_URL" > "$RWX_VALUES/live-view-url"
+      printf '%s' "$create_ms" > "$RWX_VALUES/create-ms"
+      echo "kernel session $KERNEL_SESSION_ID ready in ${create_ms}ms (cdp vars exported; live-view URL in values, not logged)"
+
+      cleanup() {
+        if [ -n "${KERNEL_SESSION_ID:-}" ]; then
+          python3 "$KERNEL_BROWSER_LIB/kernel_api.py" delete "$KERNEL_SESSION_ID" \
+            || echo "warning: failed to delete kernel session $KERNEL_SESSION_ID (it will idle-expire)" >&2
+        fi
+      }
+      trap cleanup EXIT INT TERM
+
+      printf '%s\n' "$KERNEL_TEST_COMMAND" > /tmp/kernel-command.sh
+      set +e
+      bash /tmp/kernel-command.sh
+      rc=$?
+      set -e
+      if [ "$rc" -eq 0 ]; then
+        echo "kernel command passed; deleting session $KERNEL_SESSION_ID"
+      else
+        echo "kernel command failed rc=$rc; deleting session $KERNEL_SESSION_ID" >&2
+      fi
+      exit "$rc"

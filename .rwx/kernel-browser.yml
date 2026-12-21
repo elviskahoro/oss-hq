@@ -1,0 +1,66 @@
+# Smoke wrapper for the elviskahoro/kernel-browser package
+# (rwx-packages/kernel-browser): creates a Kernel cloud browser, connects
+# Playwright over CDP (no local Chromium download), loads example.com,
+# screenshots it into the task artifacts, and deletes the session.
+#
+# Dispatch-only. One-time setup: create the `kernel-browser` vault with
+# KERNEL_API_KEY (see the package README), then:
+#   rwx run .rwx/kernel-browser.yml --wait
+on:
+  cli:
+    init:
+      ref: ${{ event.git.sha }}
+
+base:
+  image: ubuntu:24.04
+  config: rwx/base 1.2.0
+
+tasks:
+  - key: code
+    call: git/clone 2.4.1
+    with:
+      repository: https://github.com/elviskahoro/oss-hq.git
+      ref: ${{ init.ref }}
+      submodules: false
+
+  # Playwright python package only — deliberately no `playwright install`:
+  # the browser is Kernel's, reached over CDP.
+  - key: deps
+    use: code
+    run: |
+      set -euo pipefail
+      # uv, not apt/venv: rwx/base tasks are not root (apt fails) and the
+      # image's python3 has no ensurepip (venv fails). uv brings its own.
+      curl -LsSf https://astral.sh/uv/install.sh | sh
+      export PATH="$HOME/.local/bin:$PATH"
+      uv venv .venv
+      uv pip install --python .venv/bin/python playwright
+      cat > smoke.py <<'PYEOF'
+      import asyncio
+      import os
+      import sys
+
+      sys.path.insert(0, os.environ["KERNEL_BROWSER_LIB"])
+      from connect import kernel_page
+
+
+      async def main() -> None:
+          async with kernel_page() as page:
+              await page.goto("https://example.com")
+              title = await page.title()
+              assert "Example" in title, f"unexpected title: {title!r}"
+              shot = os.path.join(os.environ["KERNEL_ARTIFACT_DIR"], "smoke.png")
+              await page.screenshot(path=shot)
+              print(f"SMOKE PASS title={title!r} url={page.url} screenshot={shot}")
+
+
+      asyncio.run(main())
+      PYEOF
+
+  - key: kernel-browser
+    use: deps
+    call: elviskahoro/kernel-browser 1.0.1
+    with:
+      kernel-api-key: ${{ vaults['kernel-browser'].secrets.KERNEL_API_KEY }}
+      session-name: oss-hq-kernel-smoke
+      command: .venv/bin/python smoke.py
