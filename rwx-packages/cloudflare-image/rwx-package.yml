@@ -1,0 +1,150 @@
+# Build a container image natively on RWX from the caller's prior tasks and
+# push it to the Cloudflare managed container registry
+# (registry.cloudflare.com/<account-id>/<repository>:<tag>). See README.md.
+#
+# The caller owns everything app-specific: the run's base image (`config: none`
+# for a native RWX image build), cloning the code, and installing/building the
+# app in tasks before this package. This package only stamps the image config
+# (`$RWX_IMAGE/command`, optional `user`) and pushes the resulting task to
+# Cloudflare, authenticating with short-lived registry credentials minted from
+# the caller's API token via the Cloudflare API (the same endpoint
+# `wrangler containers registries credentials` calls).
+#
+# Tooling tasks (apt curl, rwx CLI) are siblings of the `image` task, never
+# ancestors, so nothing push-only pollutes the published image. They also
+# cannot use `rwx/base` helpers: a native-build caller's base is
+# `config: none`, which has no curl.
+package:
+  name: elviskahoro/cloudflare-image
+  version: 1.0.0
+  description: Build an OCI image natively on RWX from the caller's tasks and push it to the Cloudflare managed container registry (registry.cloudflare.com/<account>/<repo>:<tag>) using short-lived registry credentials minted from the caller's Cloudflare API token.
+  source_code_url: https://github.com/elviskahoro/oss-hq/tree/main/rwx-packages/cloudflare-image
+  issue_tracker_url: https://github.com/elviskahoro/oss-hq/issues
+  visibility: private
+  parameters:
+    cloudflare-account-id:
+      description: "Cloudflare account ID that owns the container registry"
+      required: true
+    cloudflare-api-token:
+      description: "Cloudflare API token that can generate registry credentials for the account (Workers/Containers edit permissions). Pass it from a vault; a package cannot read vaults itself"
+      required: true
+    repository:
+      description: "Repository name in the Cloudflare registry, e.g. my-app (pushed as registry.cloudflare.com/<account-id>/my-app:<tag>)"
+      required: true
+    tag:
+      description: "Image tag to push, e.g. a commit SHA or a version"
+      required: true
+    command:
+      description: "Container command written to $RWX_IMAGE/command, e.g. `node server.js` or `/usr/bin/my-server --flag`"
+      required: true
+    user:
+      description: "Optional user written to $RWX_IMAGE/user (empty = base image default, usually root)"
+      default: ""
+    registry-host:
+      description: "Cloudflare registry host (override only for a custom registry domain)"
+      default: registry.cloudflare.com
+    rwx-cli-version:
+      description: "RWX CLI version installed in the push task (same download rwx/install-cli performs; inlined because a package call's internal install task does not inherit this package's `use:` chain)"
+      default: v3.36.1
+    rwx-access-token:
+      description: "RWX service-account token with image:access (and vault:unlock for each vault used to build the image) for `rwx image push` when building from a locked vault. Empty = the task's default token"
+      default: ""
+  outputs:
+    values-from: [push]
+
+tasks:
+  - key: image
+    use: [package.use]
+    run: |
+      set -euo pipefail
+      printf '%s' "$IMAGE_COMMAND" | tee "$RWX_IMAGE/command"
+      if [ -n "$IMAGE_USER" ]; then
+        printf '%s' "$IMAGE_USER" | tee "$RWX_IMAGE/user"
+      fi
+    env:
+      IMAGE_COMMAND: ${{ params.command }}
+      IMAGE_USER: ${{ params.user }}
+
+  # Push-branch only (not an ancestor of `image`): curl for the Cloudflare
+  # API call plus the RWX CLI, inlined (the rwx/install-cli package's
+  # internal task does not inherit `use:` here, and a config:none base has
+  # no curl for it to download with -- observed live).
+  - key: system
+    run: |
+      set -euo pipefail
+      apt-get -y update
+      apt-get -y install curl ca-certificates python3
+      apt-get -y clean
+      tmp="$(mktemp -d)"
+      curl -o "$tmp/rwx" -fsSL "https://github.com/rwx-cloud/cli/releases/download/${RWX_CLI_VERSION}/rwx-linux-$(uname -m)"
+      install "$tmp/rwx" /usr/local/bin/rwx
+      rm -rf "$tmp"
+      rwx --version
+    env:
+      RWX_CLI_VERSION: ${{ params.rwx-cli-version }}
+
+  # Push runs in its own task (not the `image` task) so the push tooling and
+  # the Cloudflare token never land in the published image, same split as the
+  # RWX image guide's build/push runs.
+  - key: push
+    use: [package.use, image, system]
+    cache: false
+    timeout: 30m
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ params.cloudflare-account-id }}
+      REGISTRY_HOST: ${{ params.registry-host }}
+      IMAGE_REPOSITORY: ${{ params.repository }}
+      IMAGE_REF: ${{ params.registry-host }}/${{ params.cloudflare-account-id }}/${{ params.repository }}:${{ params.tag }}
+      IMAGE_TASK_ID: ${{ tasks.image.id }}
+      RWX_PUSH_ACCESS_TOKEN: ${{ params.rwx-access-token }}
+    run: |
+      set -euo pipefail
+      # Token stays in a shell variable (never env:) so spawned processes do
+      # not inherit it beyond the single API call below.
+      CF_API_TOKEN="${{ params.cloudflare-api-token }}"
+      [ -n "$CF_API_TOKEN" ] || { echo "error: cloudflare-api-token unavailable" >&2; exit 1; }
+      [ -n "$IMAGE_TASK_ID" ] || { echo "error: image task ID unavailable" >&2; exit 1; }
+      if [ -n "$RWX_PUSH_ACCESS_TOKEN" ]; then
+        export RWX_ACCESS_TOKEN="$RWX_PUSH_ACCESS_TOKEN"
+      fi
+
+      # Short-lived (60 min, for slow pushes) registry credentials from the
+      # Cloudflare API -- the endpoint `wrangler containers registries
+      # credentials` wraps. The long-lived API token never talks to the
+      # registry itself.
+      creds_json="$(curl -sS -X POST \
+        -H "Authorization: Bearer ${CF_API_TOKEN}" \
+        -H 'Content-Type: application/json' \
+        --data "{\"expiration_minutes\": 60, \"permissions\": [\"push\", \"pull\"]}" \
+        "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/containers/registries/${REGISTRY_HOST}/credentials")"
+      unset CF_API_TOKEN
+      echo "$creds_json" | python3 -c '
+      import base64, json, os, pathlib, sys
+      payload = json.load(sys.stdin)
+      if not payload.get("success", True):
+          print("error: Cloudflare API rejected credential generation: " + str(payload.get("errors")), file=sys.stderr)
+          sys.exit(1)
+      creds = payload.get("result") or payload
+      password = creds.get("password") or creds.get("Password") or ""
+      if not password:
+          print("error: Cloudflare API returned no registry password", file=sys.stderr)
+          sys.exit(1)
+      username = creds.get("username") or creds.get("Username") or os.environ["CLOUDFLARE_ACCOUNT_ID"]
+      # Write the docker config `rwx image push` reads, exactly as
+      # `docker login` would, without needing a Docker daemon/CLI.
+      auth = base64.b64encode(f"{username}:{password}".encode()).decode()
+      config_dir = pathlib.Path.home() / ".docker"
+      config_dir.mkdir(parents=True, exist_ok=True)
+      host = os.environ["REGISTRY_HOST"]
+      (config_dir / "config.json").write_text(json.dumps({"auths": {host: {"auth": auth}}}))
+      print(f"wrote registry login for {host} as {username}")
+      '
+
+      echo "pushing $IMAGE_TASK_ID -> $IMAGE_REF"
+      rwx image push "$IMAGE_TASK_ID" --to "$IMAGE_REF" | tee /tmp/rwx-image-push.log
+      echo "$IMAGE_REF" > "$RWX_VALUES/image-ref"
+      # Best effort: rwx image push prints the digest it pushed; surface it
+      # when present so callers can pin registry.cloudflare.com/<acct>/<repo>@<digest>.
+      if digest="$(grep -oE 'sha256:[0-9a-f]{64}' /tmp/rwx-image-push.log | head -n1)" && [ -n "$digest" ]; then
+        echo "${REGISTRY_HOST}/${CLOUDFLARE_ACCOUNT_ID}/${IMAGE_REPOSITORY}@${digest}" > "$RWX_VALUES/image-digest-ref"
+      fi
