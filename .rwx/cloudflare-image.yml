@@ -1,0 +1,58 @@
+# Example/thin wrapper for the elviskahoro/cloudflare-image package
+# (rwx-packages/cloudflare-image): builds a tiny native RWX image from this
+# repo and pushes it to the Cloudflare managed container registry.
+#
+# Dispatch-only. One-time setup: create the `cloudflare-image` vault with
+# CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID (see the package README).
+# Then:
+#   rwx run .rwx/cloudflare-image.yml --wait
+#   rwx run .rwx/cloudflare-image.yml --wait --init repository=my-app --init tag=v1
+#
+# The logic lives in the package; this file only owns the trigger, the app
+# build tasks, and the vault wiring. `config: none` is required for a native
+# RWX image build in the caller's base.
+on:
+  cli:
+    init:
+      ref: ${{ event.git.sha }}
+      repository: oss-hq-example
+      tag: ${{ event.git.sha }}
+
+base:
+  image: ubuntu:24.04
+  config: none
+
+tasks:
+  # git/clone needs curl + jq, which a config:none base does not guarantee.
+  - key: system
+    run: |
+      apt-get -y update
+      apt-get -y install curl jq
+      apt-get -y clean
+
+  - key: code
+    use: system
+    call: git/clone 2.4.1
+    with:
+      repository: https://github.com/elviskahoro/oss-hq.git
+      ref: ${{ init.ref }}
+      submodules: false
+
+  - key: app
+    use: code
+    run: |
+      cat <<'EOF' > /usr/local/bin/hello.sh
+      #!/usr/bin/env bash
+      echo "hello from an RWX-built image on Cloudflare Container Registry"
+      EOF
+      chmod +x /usr/local/bin/hello.sh
+
+  - key: cloudflare-image
+    use: app
+    call: elviskahoro/cloudflare-image 1.0.0
+    with:
+      cloudflare-account-id: ${{ vaults['cloudflare-image'].vars.CLOUDFLARE_ACCOUNT_ID }}
+      cloudflare-api-token: ${{ vaults['cloudflare-image'].secrets.CLOUDFLARE_API_TOKEN }}
+      repository: ${{ init.repository }}
+      tag: ${{ init.tag }}
+      command: /usr/local/bin/hello.sh
