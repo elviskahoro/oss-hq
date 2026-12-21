@@ -1,0 +1,16 @@
+.conductor/settings.toml
+  h_2de9cc37cded86 233-239,301,364,370,466,646
+prompts/conductor/create-pr.md
+  h_2de9cc37cded86 123-129,191,254,260,356,536
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b69e6cafb77530c70c73bfed7349ca0e5c9fe62c",
+  "prompts": {},
+  "humans": {
+    "h_2de9cc37cded86": {
+      "author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}

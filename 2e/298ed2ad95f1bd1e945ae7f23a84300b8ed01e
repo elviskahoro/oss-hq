@@ -1,0 +1,20 @@
+scripts/conductor-startup-script-cloud.sh
+  s_d4050fe2a559e8::t_fc0b145946f507 616-645,651
+  s_d4050fe2a559e8::t_c40cf3692b9211 652
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2e298ed2ad95f1bd1e945ae7f23a84300b8ed01e",
+  "prompts": {},
+  "sessions": {
+    "s_d4050fe2a559e8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c84d7c2f-9e18-4f7c-8f31-4d74f904e117",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}

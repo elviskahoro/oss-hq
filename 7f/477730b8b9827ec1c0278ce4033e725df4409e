@@ -1,0 +1,26 @@
+.rwx/kernel-browser.yml
+  h_2de9cc37cded86 1-66
+AGENTS.md
+  h_2de9cc37cded86 111-114
+prompts/README.md
+  h_2de9cc37cded86 25-28
+prompts/rwx-kernel-browser.md
+  h_2de9cc37cded86 1-62
+rwx-packages/kernel-browser/README.md
+  h_2de9cc37cded86 1-88
+rwx-packages/kernel-browser/rwx-package.yml
+  h_2de9cc37cded86 1-287
+rwx-packages/kernel-browser/test-helpers.sh
+  h_2de9cc37cded86 1-101
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7f477730b8b9827ec1c0278ce4033e725df4409e",
+  "prompts": {},
+  "humans": {
+    "h_2de9cc37cded86": {
+      "author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}

@@ -1,0 +1,30 @@
+.gitmodules
+  h_2de9cc37cded86 2,7-21
+.trunk/trunk.yaml
+  h_2de9cc37cded86 247-249
+AGENTS.md
+  h_2de9cc37cded86 113-117
+linters/oss-linter-trunk-add-trailing-comma
+  h_2de9cc37cded86 1
+linters/oss-linter-trunk-config
+  h_2de9cc37cded86 1
+linters/oss-linter-trunk-mojo-check
+  h_2de9cc37cded86 1
+linters/oss-linter-trunk-pyrefly
+  h_2de9cc37cded86 1
+linters/oss-linter-trunk-tach
+  h_2de9cc37cded86 1
+tach.toml
+  h_2de9cc37cded86 19-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dfafa586160d0fb7fde5375b7db1a22ea4094350",
+  "prompts": {},
+  "humans": {
+    "h_2de9cc37cded86": {
+      "author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}

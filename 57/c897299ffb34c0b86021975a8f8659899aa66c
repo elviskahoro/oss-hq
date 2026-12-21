@@ -1,0 +1,22 @@
+.rwx/sandbox.yml
+  h_2de9cc37cded86 27-29,31
+scripts/conductor-startup-script-cloud-test.sh
+  h_2de9cc37cded86 19,106,150-153
+scripts/conductor-startup-script-cloud.sh
+  h_2de9cc37cded86 4,22,30,700-781,1297
+scripts/validate-pins.sh
+  h_2de9cc37cded86 156-170
+skills/conductor-startup-script/SKILL.md
+  h_2de9cc37cded86 8,67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "57c897299ffb34c0b86021975a8f8659899aa66c",
+  "prompts": {},
+  "humans": {
+    "h_2de9cc37cded86": {
+      "author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}

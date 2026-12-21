@@ -1,0 +1,22 @@
+scripts/conductor-startup-script-cloud.sh
+  s_9bea5e015dc6f1::t_2f7f38a7bb465b 749
+  s_9bea5e015dc6f1::t_abe4fc8f9cfe50 20,680-748,750-759,805-807
+skills/conductor-startup-script/SKILL.md
+  s_9bea5e015dc6f1::t_5f0cd622279de8 8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "dd2303b01c65d2939a517a9b59f81eff48d1a75e",
+  "prompts": {},
+  "sessions": {
+    "s_9bea5e015dc6f1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "cf372d90-363e-43c1-9772-6271ec796c04",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}

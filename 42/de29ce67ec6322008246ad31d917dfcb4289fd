@@ -1,0 +1,24 @@
+README.md
+  s_9f8ba495c10bd2::t_99dad87ba83bb1 177
+skills/kson/scripts/ksonctl.py
+  s_9f8ba495c10bd2::t_e475d7921b6199 1-58,65-139
+  s_9f8ba495c10bd2::t_1cfea05aa0af3b 59-64
+skills/kson/SKILL.md
+  s_9f8ba495c10bd2::t_99dad87ba83bb1 1-185
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "42de29ce67ec6322008246ad31d917dfcb4289fd",
+  "prompts": {},
+  "sessions": {
+    "s_9f8ba495c10bd2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1f009334-b68b-4ee0-b145-8a59b2bf4d1d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}
