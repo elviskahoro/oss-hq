@@ -1,0 +1,14 @@
+AGENTS.md
+  h_2de9cc37cded86 51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e7db49bf7ec22c1cec1d4d3910cbe30ecaedd0a7",
+  "prompts": {},
+  "humans": {
+    "h_2de9cc37cded86": {
+      "author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}
