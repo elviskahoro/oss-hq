@@ -19,3 +19,9 @@
 [submodule "linters/oss-linter-trunk-add-trailing-comma"]
 	path = linters/oss-linter-trunk-add-trailing-comma
 	url = https://github.com/elviskahoro/oss-linter-trunk-add-trailing-comma
+[submodule "forks/roborev"]
+	path = forks/roborev
+	url = https://github.com/elviskahoro/roborev.git
+[submodule "forks/pullfrog"]
+	path = forks/pullfrog
+	url = https://github.com/elviskahoro/pullfrog.git

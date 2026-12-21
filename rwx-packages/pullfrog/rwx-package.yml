@@ -2,7 +2,7 @@
 # .rwx/pullfrog.yml, which owns the trigger, status check and concurrency pools.
 package:
   name: elviskahoro/pullfrog
-  version: 2.1.8
+  version: 2.1.9
   description: Review a pull request with Pullfrog via the Vercel AI Gateway, using the first healthy model of an ordered list (fallback only when a model is down) and fail unless the structured verdict approves it.
   source_code_url: https://github.com/elviskahoro/oss-hq/tree/main/rwx-packages/pullfrog
   issue_tracker_url: https://github.com/elviskahoro/oss-hq/issues
@@ -25,7 +25,7 @@ package:
       required: true
     pullfrog-ref:
       description: "Git ref (pin a SHA) of elviskahoro/pullfrog to build and run instead of the npm release"
-      default: 7bfdf24caba972e4a93270925f0cf86dfc0ee37d
+      default: df48bf0eb907e7fb1657425bede0398050354801
     review-guidelines:
       description: "Extra repository-specific review guidelines appended to the prompt"
       default: ""

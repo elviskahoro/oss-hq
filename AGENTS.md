@@ -118,7 +118,9 @@ Repos should hold pointers, not copies: `install-conductor-prompts.py --pointers
 
 Our OSS linter plugins live in-tree as submodules under [`linters/`](linters) (`oss-linter-trunk-config`, `oss-linter-trunk-pyrefly`, `oss-linter-trunk-tach`, `oss-linter-trunk-mojo-check`, `oss-linter-trunk-add-trailing-comma`); clone with `git submodule update --init linters`. Work on a branch inside the relevant submodule, push there, tag/release as needed, then commit the pointer bump here and bump the matching plugin `ref` in [`.trunk/trunk.yaml`](.trunk/trunk.yaml). `linters/**` is excluded from tach, pyrefly and trunk in this repo — each plugin is linted and tested in its own repo.
 
-[`forks/tach/`](forks/tach) is a submodule of our fork `elviskahoro/tach` (`upstream` remote = `gauge-sh/tach`). Work on a branch inside it, push there, then commit the pointer bump here. [`pyrefly-fork/`](pyrefly-fork) stays a submodule of `elviskahoro/pyrefly` at the repo root (its tree is too large to vendor as a subtree). `forks/**`, `linters/**` and `pyrefly-fork/**` are excluded from tach and trunk.
+[`forks/tach/`](forks/tach) is a submodule of our fork `elviskahoro/tach` (`upstream` remote = `gauge-sh/tach`). [`forks/pullfrog/`](forks/pullfrog) (`elviskahoro/pullfrog`, upstream `pullfrog/pullfrog`) and [`forks/roborev/`](forks/roborev) (`elviskahoro/roborev`, upstream `kenn-io/roborev`) are submodules too. Work on a branch inside a submodule, push there, then commit the pointer bump here. [`pyrefly-fork/`](pyrefly-fork) stays a submodule of `elviskahoro/pyrefly` at the repo root (its tree is too large to vendor as a subtree). `forks/**`, `linters/**` and `pyrefly-fork/**` are excluded from tach and trunk.
+
+Forks stay current by rebase, never merge: each fork's `main` is `upstream/main` plus our patches. [`scripts/sync-forks.sh`](scripts/sync-forks.sh) checks ahead/behind, rebases, and force-with-lease pushes after verifying ahead-only; an agent resolves conflicts between script runs. Full flow (including the pullfrog `pullfrog-ref` pin and package publish after a sync): [`skills/fork-sync`](skills/fork-sync/SKILL.md).
 
 ### Tracking upstream issues
 
