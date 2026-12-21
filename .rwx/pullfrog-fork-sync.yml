@@ -9,6 +9,8 @@ on:
   cron:
     - key: pullfrog-fork-sync
       schedule: "17 * * * *"
+      init:
+        commit-sha: ${{ event.git.sha }}
   cli:
     init:
       commit-sha: ${{ event.git.sha }}

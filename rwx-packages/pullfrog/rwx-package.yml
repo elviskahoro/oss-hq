@@ -2,14 +2,14 @@
 # .rwx/pullfrog.yml, which owns the trigger, status check and concurrency pools.
 package:
   name: elviskahoro/pullfrog
-  version: 2.1.5
+  version: 2.1.8
   description: Review a pull request with Pullfrog via the Vercel AI Gateway, using the first healthy model of an ordered list (fallback only when a model is down) and fail unless the structured verdict approves it.
   source_code_url: https://github.com/elviskahoro/oss-hq/tree/main/rwx-packages/pullfrog
   issue_tracker_url: https://github.com/elviskahoro/oss-hq/issues
   visibility: private
   parameters:
     gateway-models:
-      description: "From the code-review vault (GATEWAY_MODELS): one model per line, `id|context|max-output|timeout-seconds`, primary model first, then fallbacks used only when the earlier model is down"
+      description: "From the code-review vault (GATEWAY_MODELS): one model per line, `id|context|max-output|timeout-seconds`, primary model first, then fallbacks used only when the earlier model is down; free models only, non-free ids are refused"
       required: true
     gateway-api-key:
       description: "From the code-review vault (AI_GATEWAY_API_KEY)"
@@ -25,7 +25,7 @@ package:
       required: true
     pullfrog-ref:
       description: "Git ref (pin a SHA) of elviskahoro/pullfrog to build and run instead of the npm release"
-      default: ec12b34b6d53711eac9e9fd1df9532177e9a7eb3
+      default: 7bfdf24caba972e4a93270925f0cf86dfc0ee37d
     review-guidelines:
       description: "Extra repository-specific review guidelines appended to the prompt"
       default: ""
@@ -58,10 +58,10 @@ tasks:
     use: [package.use, node, pullfrog-build]
     cache: false
     timeout: 45m
-    # The default 8 GB runner was OOM-killed (exit 137) reviewing a PR.
+    # 8 GB and then 16 GB runners were OOM-killed (exit 137) reviewing PRs (linear-inbox#639).
     runner:
       cpus: 4
-      memory: 16gb
+      memory: 32gb
     env:
       PR: ${{ params.pr }}
       PULLFROG_VERSION: "0.1.167"
@@ -196,6 +196,14 @@ tasks:
           -d "$(printf '{"model":"%s","max_tokens":1,"messages":[{"role":"user","content":"ping"}]}' "$1")" \
           "$OPENAI_COMPATIBLE_BASE_URL/chat/completions" 2>/dev/null || true
       }
+      # Free models only (#735): a non-free id anywhere in the list fails the
+      # gate before any model runs, so a paid id can never be reached silently.
+      while IFS='|' read -r mid _; do
+        case "$mid" in
+          ""|*-free) ;;
+          *) echo "model ${mid}: non-free id refused (elviskahoro/pullfrog#40 package policy)" >&2; exit 1 ;;
+        esac
+      done <<< "$GATEWAY_MODELS"
       start=$SECONDS
       decided=""
       while IFS='|' read -r id ctx max tmo; do
