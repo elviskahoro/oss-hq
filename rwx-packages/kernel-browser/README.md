@@ -1,5 +1,7 @@
 # elviskahoro/kernel-browser
 
+> Self-hosted alternative: [`elviskahoro/kernel-browser-oss`](../kernel-browser-oss/README.md) runs Kernel's open-source `kernel-images` Chromium in-task — same env contract, no API key, no per-session cost, no stealth/profiles/live-view.
+
 Runs a browser-test command on RWX against a [Kernel](https://www.kernel.sh/browsers) cloud Chromium session instead of a locally installed/downloaded browser: the package creates a session (`POST /browsers`, typically ready in well under a second), runs `command` with the CDP endpoint in the environment, and **always deletes the session afterwards** (pass, fail, or signal). No Chromium download, no `playwright install`, no local browser binary to cache or rot.
 
 The caller's Playwright/Puppeteer connects over CDP and reuses the session's existing default context, so a Kernel profile's cookies/storage are visible:

@@ -1,0 +1,277 @@
+# Self-hosted variant of elviskahoro/kernel-browser: instead of Kernel's
+# hosted API, runs the open-source browser from kernel/kernel-images
+# (https://github.com/kernel/kernel-images) in the RWX task itself.
+#
+# Two sources for the same Chrome-for-Testing build the kernel-images
+# Dockerfiles pin (155.0.8059.84 at time of writing):
+#   source=image    (default) use a `chromium` already in the base image —
+#                   i.e. the run's base.image is onkernel/chromium-headless
+#                   (or -headful) pinned by digest. No download at all.
+#   source=download fetch the pinned chrome-for-testing zip (the exact
+#                   artifact kernel-images installs to /opt/chrome-for-testing)
+#                   and unpack it in the workspace. Works on any base.
+#
+# The env contract is identical to the hosted package, so a suite switches
+# by changing base + call, not test code:
+#   KERNEL_CDP_WS_URL (ws://127.0.0.1:<port>/devtools/browser/<id>, from
+#   /json/version), KERNEL_SESSION_ID=oss-<pid>, KERNEL_BROWSER_LIB
+#   (connect.py / connect.mjs helpers), KERNEL_ARTIFACT_DIR.
+#
+# Deliberate divergences from kernel-images' own runtime: no supervisord,
+# no ncat 9222 proxy (CDP serves directly on cdp-port, default their
+# internal 9223), no pulseaudio/X11/live-view stack. Launches mirror their
+# chromium-launcher core flags (--headless=new, --remote-allow-origins=*,
+# --user-data-dir=..., --password-store=basic, --no-first-run) plus
+# container necessities (--disable-dev-shm-usage, --no-sandbox as root).
+# No API key, no vault, no per-session cost — the image pull is cached.
+package:
+  name: elviskahoro/kernel-browser-oss
+  version: 1.0.2
+  description: Run a Playwright/Puppeteer/CDP test command against Kernel's open-source Chromium (kernel/kernel-images, Chrome-for-Testing build) launched in-task — from the onkernel/chromium-headless base image or downloaded pinned zip. Same KERNEL_CDP_WS_URL env contract as elviskahoro/kernel-browser, with no hosted API key.
+  source_code_url: https://github.com/elviskahoro/oss-hq/tree/main/rwx-packages/kernel-browser-oss
+  issue_tracker_url: https://github.com/elviskahoro/oss-hq/issues
+  visibility: private
+  parameters:
+    command:
+      description: "Shell script (may be multiline) run with bash once Chromium is up. Env: KERNEL_CDP_WS_URL, KERNEL_SESSION_ID, KERNEL_CHROME_VERSION, KERNEL_BROWSER_LIB, KERNEL_ARTIFACT_DIR. Its exit code is the task's exit code"
+      required: true
+    source:
+      description: "image = use chromium from the base image (set base.image to onkernel/chromium-headless@<digest>); download = fetch the pinned chrome-for-testing zip into the workspace"
+      default: "image"
+    chrome-version:
+      description: "Chrome-for-Testing version for source=download. Default matches kernel-images' Dockerfile pin; bump deliberately (their launcher flags were written against it)"
+      default: "155.0.8059.84"
+    chromium-path:
+      description: "Explicit Chromium binary path. Empty = auto-detect (PATH chromium, then /opt/chrome-for-testing/chromium, then the download dir)"
+      default: ""
+    cdp-port:
+      description: "Loopback CDP port Chromium listens on (kernel-images' internal default is 9223; their public 9222 is an ncat proxy this package skips)"
+      default: "9223"
+    extra-chromium-flags:
+      description: "Space-separated extra flags appended to the launch (e.g. --window-size=1280,800)"
+      default: ""
+  outputs:
+    values-from: [browser-test]
+
+tasks:
+  - key: tooling
+    use: [package.use]
+    env:
+      KERNEL_SOURCE: ${{ params.source }}
+      CHROME_VERSION: ${{ params.chrome-version }}
+      CHROMIUM_PATH_PARAM: ${{ params.chromium-path }}
+    run: |
+      set -euo pipefail
+      # Helpers live in the workspace, not /usr/local/lib: rwx/base tasks
+      # are not root (same lesson as elviskahoro/kernel-browser).
+      lib_dir="$(pwd)/.kernel-browser/lib"
+      mkdir -p "$lib_dir" "$(pwd)/.kernel-browser"
+      cat > "$lib_dir/fetch_cdp.py" <<'PYEOF'
+      # >>> fetch-cdp.py
+      """Wait for http://127.0.0.1:<port>/json/version and print its
+      webSocketDebuggerUrl. Usage: fetch_cdp.py <port> <timeout_seconds>"""
+      import json
+      import sys
+      import time
+      import urllib.request
+
+      port = sys.argv[1]
+      deadline = time.time() + float(sys.argv[2])
+      url = f"http://127.0.0.1:{port}/json/version"
+      last = None
+      while time.time() < deadline:
+          try:
+              with urllib.request.urlopen(url, timeout=5) as resp:
+                  print(json.load(resp)["webSocketDebuggerUrl"])
+                  sys.exit(0)
+          except Exception as e:  # chromium still starting / port not up yet
+              last = e
+              time.sleep(0.25)
+      print(f"error: CDP endpoint {url} never came up: {last}", file=sys.stderr)
+      sys.exit(1)
+      # <<< fetch-cdp.py
+      PYEOF
+      cat > "$lib_dir/download_chrome.py" <<'PYEOF'
+      # >>> download-chrome.py
+      """Download + unpack a Chrome-for-Testing build (the artifact
+      kernel-images installs). Usage: download_chrome.py <version> <dest>"""
+      import io
+      import os
+      import sys
+      import urllib.request
+      import zipfile
+
+      version, dest = sys.argv[1], sys.argv[2]
+      arch = {"x86_64": "linux64", "aarch64": "linux-arm64"}.get(__import__("platform").machine())
+      if not arch:
+          sys.exit(f"unsupported architecture: {__import__('platform').machine()}")
+      url = f"https://storage.googleapis.com/chrome-for-testing-public/{version}/{arch}/chrome-{arch}.zip"
+      print(f"downloading {url}", file=sys.stderr)
+      with urllib.request.urlopen(url, timeout=600) as resp:
+          data = resp.read()
+      with zipfile.ZipFile(io.BytesIO(data)) as zf:
+          for info in zf.infolist():
+              path = zf.extract(info, dest)
+              # zipfile drops exec bits; without them chrome_crashpad_handler
+              # cannot spawn and Chromium aborts before opening CDP.
+              mode = (info.external_attr >> 16) & 0o777
+              if mode:
+                  os.chmod(path, mode)
+      print(f"{dest}/chrome-{arch}/chrome")
+      # <<< download-chrome.py
+      PYEOF
+      python3 -m py_compile "$lib_dir/fetch_cdp.py" "$lib_dir/download_chrome.py"
+
+      binary=""
+      if [ -n "$CHROMIUM_PATH_PARAM" ]; then
+        binary="$CHROMIUM_PATH_PARAM"
+      elif [ "$KERNEL_SOURCE" = "download" ]; then
+        dl_dir="$(pwd)/.kernel-browser/chrome-download"
+        mkdir -p "$dl_dir"
+        binary="$(python3 "$lib_dir/download_chrome.py" "$CHROME_VERSION" "$dl_dir")"
+        chmod +x "$binary"
+        if ! "$binary" --version >/dev/null 2>&1; then
+          echo "error: downloaded chromium cannot run on this base (missing shared libraries). Install Chrome's deb deps (as kernel-images does: apt-get install libasound2 libatk-bridge2.0-0 libatk1.0-0 libatspi2.0-0 libcups2 libdbus-1-3 libdrm2 libgbm1 libglib2.0-0 libgtk-3-0 libnspr4 libnss3 libpango-1.0-0 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxkbcommon0), use source=image, or pick a base that already has them." >&2
+          command -v ldd >/dev/null 2>&1 && ldd "$binary" 2>&1 | grep "not found" >&2 || true
+          exit 1
+        fi
+      elif command -v chromium >/dev/null 2>&1; then
+        binary="$(command -v chromium)"
+      elif [ -x /opt/chrome-for-testing/chromium ]; then
+        binary=/opt/chrome-for-testing/chromium
+      else
+        echo "error: source=image but no chromium in base image. Set base.image to onkernel/chromium-headless@<digest> (see package README), pass chromium-path, or use source=download." >&2
+        exit 1
+      fi
+      [ -x "$binary" ] || { echo "error: chromium binary not executable: $binary" >&2; exit 1; }
+      printf '%s' "$binary" > "$(pwd)/.kernel-browser/chromium-path"
+      "$binary" --version | tee "$(pwd)/.kernel-browser/chrome-version"
+      cat > "$lib_dir/connect.py" <<'PYEOF'
+      """Playwright-over-CDP helpers (python). Requires the caller's own
+      `playwright` package. Reuses the browser's existing default context.
+
+          import os, sys
+          sys.path.insert(0, os.environ["KERNEL_BROWSER_LIB"])
+          from connect import kernel_page
+          async with kernel_page() as page:
+              await page.goto("https://example.com")
+      """
+      import os
+      from contextlib import asynccontextmanager
+
+      from playwright.async_api import async_playwright
+
+
+      @asynccontextmanager
+      async def kernel_browser():
+          cdp_url = os.environ["KERNEL_CDP_WS_URL"]
+          async with async_playwright() as playwright:
+              browser = await playwright.chromium.connect_over_cdp(cdp_url)
+              yield browser
+              await browser.close()
+
+
+      @asynccontextmanager
+      async def kernel_page():
+          async with kernel_browser() as browser:
+              context = browser.contexts[0]
+              page = context.pages[0] if context.pages else await context.new_page()
+              yield page
+      PYEOF
+      cat > "$lib_dir/connect.mjs" <<'EOF'
+      // Playwright-over-CDP helpers (node). Requires the caller's own
+      // `playwright` package. Resolved from the caller's cwd, not this
+      // file's directory, so it finds the caller's node_modules.
+      //   const { connectKernel } = await import(process.env.KERNEL_BROWSER_LIB + '/connect.mjs')
+      //   const { page } = await connectKernel();
+      import { createRequire } from 'node:module';
+      const require = createRequire(process.cwd() + '/');
+      const { chromium } = require('playwright');
+
+      export async function connectKernel() {
+        const cdpWsUrl = process.env.KERNEL_CDP_WS_URL;
+        if (!cdpWsUrl) throw new Error('KERNEL_CDP_WS_URL is not set (not running under elviskahoro/kernel-browser-oss?)');
+        const browser = await chromium.connectOverCDP(cdpWsUrl);
+        const context = browser.contexts()[0];
+        const page = context.pages()[0] ?? await context.newPage();
+        return { browser, context, page };
+      }
+      EOF
+      ls -l "$lib_dir"; cat "$(pwd)/.kernel-browser/chromium-path"; echo
+
+  - key: browser-test
+    use: [package.use, tooling]
+    cache: false
+    timeout: 90m
+    env:
+      KERNEL_CDP_PORT: ${{ params.cdp-port }}
+      EXTRA_CHROMIUM_FLAGS: ${{ params.extra-chromium-flags }}
+      KERNEL_TEST_COMMAND: ${{ params.command }}
+    run: |
+      set -uo pipefail
+      export KERNEL_BROWSER_LIB="$(pwd)/.kernel-browser/lib"
+      binary="$(cat "$(pwd)/.kernel-browser/chromium-path")"
+      KERNEL_CHROME_VERSION="$(cat "$(pwd)/.kernel-browser/chrome-version")"
+      export KERNEL_CHROME_VERSION
+      profile_dir="$(pwd)/.kernel-browser/profile"
+      rm -rf "$profile_dir"; mkdir -p "$profile_dir"
+      export KERNEL_ARTIFACT_DIR="$RWX_ARTIFACTS/kernel-browser"
+      mkdir -p "$KERNEL_ARTIFACT_DIR"
+
+      # Container necessities on top of kernel-images' launcher core flags.
+      sandbox_flag=""
+      [ "$(id -u)" = "0" ] && sandbox_flag="--no-sandbox"
+      start_ms="$(date +%s%3N)"
+      # shellcheck disable=SC2086 # extra flags are intentionally word-split
+      nohup "$binary" \
+        --headless=new \
+        "--remote-debugging-port=$KERNEL_CDP_PORT" \
+        --remote-allow-origins='*' \
+        "--user-data-dir=$profile_dir" \
+        --password-store=basic \
+        --no-first-run \
+        --disable-dev-shm-usage \
+        $sandbox_flag $EXTRA_CHROMIUM_FLAGS \
+        > "$(pwd)/.kernel-browser/chromium.log" 2>&1 &
+      chromium_pid=$!
+      export KERNEL_SESSION_ID="oss-$chromium_pid"
+
+      cleanup() {
+        if [ -n "${chromium_pid:-}" ] && kill -0 "$chromium_pid" 2>/dev/null; then
+          kill "$chromium_pid" 2>/dev/null || true
+          for _ in 1 2 3 4 5 6 7 8 9 10; do
+            kill -0 "$chromium_pid" 2>/dev/null || break
+            sleep 0.5
+          done
+          kill -9 "$chromium_pid" 2>/dev/null || true
+          wait "$chromium_pid" 2>/dev/null || true
+        fi
+        rm -rf "$profile_dir"
+      }
+      trap cleanup EXIT INT TERM
+
+      if ! KERNEL_CDP_WS_URL="$(python3 "$KERNEL_BROWSER_LIB/fetch_cdp.py" "$KERNEL_CDP_PORT" 60)"; then
+        echo "error: chromium (pid $chromium_pid) CDP never came up; log tail:" >&2
+        tail -30 "$(pwd)/.kernel-browser/chromium.log" >&2 || true
+        exit 1
+      fi
+      export KERNEL_CDP_WS_URL
+      start_ms=$(( $(date +%s%3N) - start_ms ))
+      printf '%s' "$KERNEL_SESSION_ID" > "$RWX_VALUES/session-id"
+      printf '%s' "$KERNEL_CHROME_VERSION" > "$RWX_VALUES/chrome-version"
+      printf '%s' "$KERNEL_CDP_PORT" > "$RWX_VALUES/cdp-port"
+      printf '%s' "$start_ms" > "$RWX_VALUES/start-ms"
+      echo "oss chromium ($KERNEL_CHROME_VERSION) pid $chromium_pid ready in ${start_ms}ms on port $KERNEL_CDP_PORT (cdp vars exported; ws url not logged)"
+
+      printf '%s\n' "$KERNEL_TEST_COMMAND" > /tmp/kernel-command.sh
+      set +e
+      bash /tmp/kernel-command.sh
+      rc=$?
+      set -e
+      if [ "$rc" -eq 0 ]; then
+        echo "kernel command passed; stopping chromium pid $chromium_pid"
+      else
+        echo "kernel command failed rc=$rc; stopping chromium pid $chromium_pid" >&2
+        tail -20 "$(pwd)/.kernel-browser/chromium.log" >&2 || true
+      fi
+      exit "$rc"

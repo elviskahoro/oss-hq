@@ -26,6 +26,10 @@ Three kinds of content live here:
   against a fast Kernel cloud Chromium session via the
   `elviskahoro/kernel-browser` package, no local browser download;
   sample `.rwx/kernel-browser.yml`).
+  `rwx-kernel-browser-oss.md` (the same tests against Kernel's open-source
+  browser image from kernel/kernel-images, self-hosted in-task via the
+  `elviskahoro/kernel-browser-oss` package — no API key;
+  sample `.rwx/kernel-browser-oss.yml`).
 
 ## Why this exists
 
