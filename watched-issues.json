@@ -45,6 +45,7 @@
     { "repo": "hotdata-dev/cli", "number": 383, "why": "Filed by us; hotdata-dev tracker" },
     { "repo": "hotdata-dev/hotdata-dlt-destination", "number": 55, "why": "Filed by us; hotdata-dev tracker" },
     { "repo": "hotdata-dev/hotdata-ibis", "number": 18, "why": "Filed by us; hotdata-dev tracker" },
-    { "repo": "rwx-cloud/rwx", "number": 761, "why": "Filed by us; observability docs list task.otel.trace-id/span-id but RWX rejects them; restore the OTEL_TRACE_ID/OTEL_SPAN_ID env in ClickStack .rwx/notification-log.yml when fixed" }
+    { "repo": "rwx-cloud/rwx", "number": 761, "why": "Filed by us; observability docs list task.otel.trace-id/span-id but RWX rejects them; restore the OTEL_TRACE_ID/OTEL_SPAN_ID env in ClickStack .rwx/notification-log.yml when fixed" },
+    { "repo": "kson-org/kson", "number": 571, "why": "Filed by us; publish canonical tree-sitter-kson Rust crate on crates.io; when done, follow up Wilfred/difftastic#1130 by replacing the vendored grammar with a tree-sitter-kson crates.io dependency" }
   ]
 }
