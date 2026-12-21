@@ -1,6 +1,21 @@
 [submodule "tach"]
-	path = tach
+	path = forks/tach
 	url = https://github.com/elviskahoro/tach.git
 [submodule "pyrefly-fork"]
 	path = pyrefly-fork
 	url = https://github.com/elviskahoro/pyrefly.git
+[submodule "linters/oss-linter-trunk-config"]
+	path = linters/oss-linter-trunk-config
+	url = https://github.com/elviskahoro/oss-linter-trunk-config
+[submodule "linters/oss-linter-trunk-pyrefly"]
+	path = linters/oss-linter-trunk-pyrefly
+	url = https://github.com/elviskahoro/oss-linter-trunk-pyrefly
+[submodule "linters/oss-linter-trunk-tach"]
+	path = linters/oss-linter-trunk-tach
+	url = https://github.com/elviskahoro/oss-linter-trunk-tach
+[submodule "linters/oss-linter-trunk-mojo-check"]
+	path = linters/oss-linter-trunk-mojo-check
+	url = https://github.com/elviskahoro/oss-linter-trunk-mojo-check
+[submodule "linters/oss-linter-trunk-add-trailing-comma"]
+	path = linters/oss-linter-trunk-add-trailing-comma
+	url = https://github.com/elviskahoro/oss-linter-trunk-add-trailing-comma

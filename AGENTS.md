@@ -110,7 +110,11 @@ Repos should hold pointers, not copies: `install-conductor-prompts.py --pointers
 
 ### Tach fork submodule
 
-[`tach/`](tach) is a submodule of our fork `elviskahoro/tach` (`upstream` remote = `gauge-sh/tach`). Work on a branch inside it, push there, then commit the pointer bump here. `tach/**` is excluded from tach and trunk.
+### Linter and fork submodules
+
+Our OSS linter plugins live in-tree as submodules under [`linters/`](linters) (`oss-linter-trunk-config`, `oss-linter-trunk-pyrefly`, `oss-linter-trunk-tach`, `oss-linter-trunk-mojo-check`, `oss-linter-trunk-add-trailing-comma`); clone with `git submodule update --init linters`. Work on a branch inside the relevant submodule, push there, tag/release as needed, then commit the pointer bump here and bump the matching plugin `ref` in [`.trunk/trunk.yaml`](.trunk/trunk.yaml). `linters/**` is excluded from tach, pyrefly and trunk in this repo — each plugin is linted and tested in its own repo.
+
+[`forks/tach/`](forks/tach) is a submodule of our fork `elviskahoro/tach` (`upstream` remote = `gauge-sh/tach`). Work on a branch inside it, push there, then commit the pointer bump here. [`pyrefly-fork/`](pyrefly-fork) stays a submodule of `elviskahoro/pyrefly` at the repo root (its tree is too large to vendor as a subtree). `forks/**`, `linters/**` and `pyrefly-fork/**` are excluded from tach and trunk.
 
 ### Tracking upstream issues
 
