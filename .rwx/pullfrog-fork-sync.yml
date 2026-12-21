@@ -31,7 +31,7 @@ tasks:
     use: code
     cache: false # fork main moves without any file here changing
     env:
-      FORK_TOKEN: ${{ vaults.rwx-pr-opener.github-apps.rwx-pr-opener-elviskahoro.token }}
+      FORK_TOKEN: ${{ vaults.rwx-pr-opener.github-apps.rwx-automation-elviskahoro.token }}
     run: |
       set -euo pipefail
       pkg=rwx-packages/pullfrog/rwx-package.yml
@@ -54,7 +54,7 @@ tasks:
     if: ${{ tasks.bump-pin.values.changed == 'yes' }}
     call: github/create-pull-request 1.3.0
     with:
-      github-token: ${{ vaults.rwx-pr-opener.github-apps.rwx-pr-opener-elviskahoro.token }}
+      github-token: ${{ vaults.rwx-pr-opener.github-apps.rwx-automation-elviskahoro.token }}
       branch-prefix: pullfrog-fork-sync
       pull-request-title: "chore(rwx): sync pullfrog package to fork main"
       pull-request-body: |
