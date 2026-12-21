@@ -36,10 +36,10 @@ UPSTREAM = re.compile(
 )
 
 
-def get(path):
+def get(path, _retry_unauthenticated=True):
     headers = {"Accept": "application/vnd.github+json"}
     token = os.environ.get("GITHUB_TOKEN")
-    if token:
+    if token and _retry_unauthenticated:
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(f"https://api.github.com/{path}", headers=headers)
     try:
@@ -49,6 +49,18 @@ def get(path):
         if e.code == 404:
             raise  # callers distinguish a missing issue
         detail = e.read().decode("utf-8", "replace")[:300]
+        # Some orgs (e.g. warpdotdev) forbid classic PATs outright; a local
+        # run with GITHUB_TOKEN=<pat> then errors on every one of their
+        # issues. Retry once without auth (public repos only need that).
+        # CI uses a GitHub App token, which those orgs accept, so this
+        # never triggers there.
+        if (
+            _retry_unauthenticated
+            and token
+            and e.code == 403
+            and "forbids access via a personal access token" in detail
+        ):
+            return get(path, _retry_unauthenticated=False)
         e.msg = f"{e.msg}: {detail}"
         raise
 
@@ -168,6 +180,42 @@ def main(argv):
         refs = upstream_refs([blocked])
         assert refs == [{"repo": "up/stream", "number": 7, "why": "blocks me/fork#1"}]
         assert len(merge([{"repo": "up/stream", "number": 7}], refs)) == 1
+        # A repo forbidding classic PATs (warpdotdev) must be retried once
+        # without auth instead of erroring every local lookup.
+        import io
+
+        calls = []
+
+        def fake_urlopen(req, timeout=30):
+            calls.append(req.get_header("Authorization"))
+            if calls[-1]:
+                body = b'{"message":"`x` forbids access via a personal access token (classic)."}'
+                raise urllib.error.HTTPError(req.full_url, 403, "Forbidden", {}, io.BytesIO(body))
+            return io.BytesIO(b'{"state":"open"}')
+
+        real_urlopen, real_token = urllib.request.urlopen, os.environ.get("GITHUB_TOKEN")
+        urllib.request.urlopen, os.environ["GITHUB_TOKEN"] = fake_urlopen, "pat"
+        try:
+            assert get("repos/warpdotdev/warp/issues/1") == {"state": "open"}
+            assert calls[0] and calls[1] is None
+            # A non-PAT 403 must still raise, not retry.
+            def rate_limited(req, timeout=30):
+                raise urllib.error.HTTPError(
+                    req.full_url, 403, "Forbidden", {}, io.BytesIO(b'{"message":"rate limit"}')
+                )
+
+            urllib.request.urlopen = rate_limited
+            try:
+                get("repos/warpdotdev/warp/issues/1")
+                raise AssertionError("expected HTTPError")
+            except urllib.error.HTTPError:
+                pass
+        finally:
+            urllib.request.urlopen = real_urlopen
+            if real_token is None:
+                os.environ.pop("GITHUB_TOKEN", None)
+            else:
+                os.environ["GITHUB_TOKEN"] = real_token
         print("self-test ok")
         return 0
     items = json.load(open(argv[1]))["items"]
