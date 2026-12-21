@@ -1,0 +1,14 @@
+watched-issues.json
+  h_2de9cc37cded86 30-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9c697054266aa2f2e9d62a3ad2cd7d71d093791c",
+  "prompts": {},
+  "humans": {
+    "h_2de9cc37cded86": {
+      "author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}
