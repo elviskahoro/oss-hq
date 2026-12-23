@@ -40,7 +40,10 @@ git status --short
 git --no-pager diff --stat
 [ "$dry" = "--dry-run" ] && { echo "dry run: not pushing"; exit 0; }
 git add -A
-git -c user.name="skills-sync" -c user.email="skills-sync@users.noreply.github.com" commit -q -m "chore(skills): update skills via npx skills" -m "No issue: automated skills sync"
+# Commit as a human Vercel team member, not the bot: Vercel refuses deployments whose
+# commit author is not a team member and emails a failure per sync (MSG-2872). The
+# pusher stays the GitHub App; only the author identity changes.
+git -c user.name="elvis kahoro" -c user.email="github@elvis.ai" commit -q -m "chore(skills): update skills via npx skills" -m "No issue: automated skills sync"
 git push -q -f origin "$branch"
 body=$(printf 'No issue: automated skills sync\n\nLockfile diff:\n\n```diff\n%s\n```\n' "$(git diff HEAD~1 -- skills-lock.json | head -200)")
 api="https://api.github.com/repos/${repo}/pulls"
