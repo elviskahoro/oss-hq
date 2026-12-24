@@ -21,6 +21,7 @@ Diagnosing a sick pasted workspace:
 | Symptom | Cause |
 | --- | --- |
 | Nothing resolves (`rwx`, `infisical`, …) | The paste is missing or stale. Re-paste the current script. |
+| Tools exist in `~/.local/bin` but don't resolve (no-sudo class, e.g. Linear sandboxes: no `sudo` binary, `/usr/local/bin` unwritable) | Fallback installs landed off PATH. The script persists `~/.local/bin` in `~/.bashrc`/`~/.profile` (interactive shells); non-interactive harnesses sourcing neither must export it in the setup wrapper. Verify with `ls ~/.local/bin` + `grep 'tools landed' ~/.conductor-setup.log`. |
 | `rwx` resolves but is unauthenticated | `RWX_ACCESS_TOKEN` is unset or invalid (a WARN/FAIL row). |
 | `pytest`/`ruff`/`roborev` missing | By design: run them on RWX. |
 
