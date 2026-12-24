@@ -74,8 +74,10 @@ RESULTS=""
 FAILED=0
 # Tools that had to land in ~/.local/bin because /usr/local/bin was not
 # writable and no passwordless sudo existed. They are NOT on the default
-# PATH of later setup steps; the summary warns about them and callers must
-# export ~/.local/bin (this repo's settings.toml does).
+# PATH of later setup steps. When the summary finds any, it persists
+# ~/.local/bin on PATH in ~/.bashrc and ~/.profile (interactive shells);
+# non-interactive harnesses that source neither still export it themselves
+# (this repo's settings.toml does).
 LOCAL_FALLBACK_TOOLS=""
 
 WORK="$(mktemp -d)"
@@ -100,6 +102,19 @@ record() { # <status> <name> <detail> — one summary row + one log line
   RESULTS="${RESULTS}
  ${2} | ${1} | ${3}"
   log "[${1}] ${2} — ${3}"
+}
+
+# persist_local_bin_path: put ~/.local/bin on PATH for later shells by
+# appending the export to ~/.bashrc and ~/.profile, once each (mirrors
+# entire-auth's ~/.bashrc line). Fails if either file cannot be written.
+persist_local_bin_path() {
+  # shellcheck disable=SC2016 # literal line for the shell files; expanded by later shells, not here
+  local line='export PATH="$HOME/.local/bin:$PATH"'
+  local f ok=1
+  for f in "${HOME}/.bashrc" "${HOME}/.profile"; do
+    grep -qxF "${line}" "${f}" 2>/dev/null || printf '%s\n' "${line}" >> "${f}" || ok=0
+  done
+  [ "${ok}" -eq 1 ]
 }
 
 # note_placement <path>: record tools whose install landed in the
@@ -211,7 +226,7 @@ infisical_install() {
 # --- rwx --------------------------------------------------------------------
 # Pinned static release binary (RWX is not in nixpkgs/Flox; their docs
 # recommend pinning for scripted use). Reuse-if-present.
-RWX_PIN="v3.36.1"
+RWX_PIN="v3.40.0"
 
 rwx_install() {
   if command -v rwx >/dev/null 2>&1; then
@@ -222,10 +237,10 @@ rwx_install() {
   os="$(uname -s | tr '[:upper:]' '[:lower:]')"
   arch="$(uname -m | sed s/arm64/aarch64/)"
   case "${os}-${arch}" in
-  linux-x86_64) sha256="8a88c69fe325d0f56cb21b61768969b6d20b13a87ce751c1b6a5ac0b50b36b62" ;;
-  linux-aarch64) sha256="52b6877cb955f7ae4e3f4e8ff93751074637dddaaae43217c6f6a22a28f7a114" ;;
-  darwin-x86_64) sha256="928b08e613224584cc0635069ebe1a0c559c92effa7703cacd8222d6da53fe02" ;;
-  darwin-aarch64) sha256="6e9c6d2981d896599a15291432984d7679c275614e366612968aa4910d9ce862" ;;
+  linux-x86_64) sha256="bd4d0605203ff2e6532fcbfa5ef32b392e86b39a2fd996ccb3978ee35ed5de42" ;;
+  linux-aarch64) sha256="79c5155c392ec93e3a77cd177c4e530f59415c2de145b3d1645b5a18890d1bd0" ;;
+  darwin-x86_64) sha256="5c52e0d3669ef5c992e224e919b89c7ff0447b6f9af197c0237ba09314f6ed67" ;;
+  darwin-aarch64) sha256="24bcfaba1d4ebeaa530cfbe0c97faff9ba0ff6e4d7169ee3629b6acdec38f3c7" ;;
   *)
     log "error: no pinned rwx asset for ${os}-${arch}"
     return 1
@@ -1662,7 +1677,11 @@ echo
 if [[ -n "${LOCAL_FALLBACK_TOOLS}" ]]; then
   log ""
   log "warning: tools landed in ~/.local/bin (no writable /usr/local/bin, no passwordless sudo):${LOCAL_FALLBACK_TOOLS}"
-  log "warning: that directory is not on the default PATH of later setup steps — this repo's .conductor/settings.toml exports it for the rest of setup; other callers must add it themselves"
+  if persist_local_bin_path; then
+    log "warning: ~/.local/bin persisted on PATH in ~/.bashrc and ~/.profile; shells that source neither (non-interactive harnesses) must still export it — this repo's .conductor/settings.toml does"
+  else
+    log "warning: could not persist ~/.local/bin on PATH in ~/.bashrc and ~/.profile — export it in the setup wrapper or later shells will not resolve these tools"
+  fi
 fi
 log "-------------------------------------"
 log "full log: $SETUP_LOG"
@@ -1670,7 +1689,7 @@ log "full log: $SETUP_LOG"
 printf '%s' "${RESULTS}" >&3 || true
 echo >&3 || true
 if [[ -n "${LOCAL_FALLBACK_TOOLS}" ]]; then
-  echo "warning: tools landed in ~/.local/bin (not on later steps' default PATH):${LOCAL_FALLBACK_TOOLS}" >&3 || true
+  echo "warning: tools landed in ~/.local/bin; persisted on PATH in ~/.bashrc and ~/.profile (non-interactive shells must export it themselves):${LOCAL_FALLBACK_TOOLS}" >&3 || true
 fi
 echo "full log: $SETUP_LOG" >&3 || true
 echo "=== setup finished $(date -u +%FT%TZ) ==="
