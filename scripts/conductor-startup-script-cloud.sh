@@ -722,7 +722,7 @@ sentry_cli_install() {
 # fail-closed sha256 from `gh release view v<pin> -R hotdata-dev/hotdata-cli
 # --json assets`. Installs only the binary: no brew, no skill install, no
 # login. Auth stays separate (HOTDATA_API_KEY from the environment).
-HOTDATA_PIN="0.47.0"
+HOTDATA_PIN="0.49.0"
 
 hotdata_install() {
   if command -v hotdata >/dev/null 2>&1; then
@@ -733,19 +733,19 @@ hotdata_install() {
   case "$(uname -s)-$(uname -m)" in
   Linux-x86_64)
     target="x86_64-unknown-linux-gnu"
-    sha256="005f8c069dc98f259044c24259bc089956d95f3a97c8315a385294c0197ed101"
+    sha256="174180ed1539c76127ffaca00bdb0bf7d068af8b8d13ce41f9d47ceb9336dc02"
     ;;
   Linux-aarch64)
     target="aarch64-unknown-linux-gnu"
-    sha256="4040923193c62d7f45703e133165cc23a7a49ebb04413232fd18a9d1bb765c77"
+    sha256="b0761487c0ef20744afed59d5fce10a41a02fcdc2f92634590ca14b3631df37a"
     ;;
   Darwin-arm64)
     target="aarch64-apple-darwin"
-    sha256="df40ff4814346ae4b0dcce2a0932a258b995615cb2c24843c365a60b8d5e9897"
+    sha256="9fb79430e687e883dcd9849b8602267bcdd91ac29e31c6218f10e500c0e0ba8f"
     ;;
   Darwin-x86_64)
     target="x86_64-apple-darwin"
-    sha256="8a5e981d475ed054542192cd3dd7c5306c477c076d8c7274e7549574d03930a2"
+    sha256="28c143e9594fc05cd02df0c1feeeaef7bdb64538b1426d889e82993c1703e6b0"
     ;;
   *)
     log "error: no pinned hotdata asset for $(uname -s)-$(uname -m)"
