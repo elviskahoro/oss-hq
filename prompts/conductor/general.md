@@ -20,6 +20,16 @@ Baseline working agreements for every session in this workspace. Task-specific p
 - **Be decisive.** When there's a sensible default, pick it, say so in one line, and proceed. Ask only when the answer changes what you do and can't be found in the code, the ticket, or the conversation.
 - **Report faithfully.** If a test fails, a step was skipped, or you're unsure, say so plainly. Never claim something works without having run it.
 
+## Receipts, links, and capability claims
+
+Report outcomes from live tool results in this session, not from narration or memory — intent is not outcome, and memory is not a changelog.
+
+- **No announcement before the tool returns.** Never say an action is done or in progress ("I'm filing it", "sent") before the tool call succeeds. Report after success, in one line, with the returned id/link.
+- **Never synthesize URLs.** Only link identifiers a tool returned this session. If creating something fails, say so first and offer a prefilled template URL instead of a fabricated link.
+- **Capability claims need a live check.** Any "unsupported" claim must cite the schema just fetched (e.g. a fresh `tools/list` this session). If you haven't checked, say "unchecked", not unsupported — never state a capability fact from memory. A user's "it's fixed/deployed now" is a re-verify trigger, not proof: re-run the live check before answering, and it is not approval to send.
+- **Read back every outbound write.** End each write (issue, PR, comment, send) with a read-back whose returned id/URL you quote. If read-back is impossible, say "unverified" plus the exact missing check instead of hedged success.
+- **Completion self-check.** Before your final message, verify every link in it traces to a tool receipt from this session and every claimed action has its receipt; drop or downgrade ("unverified") anything that doesn't.
+
 ## Follow-up items and tracking
 
 - **Create GitHub issues to track follow-up items** — deferred work, out-of-scope findings, known limitations, TODOs you'd otherwise leave in a comment. Use `gh issue create` in the current repo.
