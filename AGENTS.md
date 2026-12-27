@@ -11,6 +11,15 @@ After a change is verified (tests, `rwx run` for CI or lint config, render check
 - Never commit build output, caches, or secrets.
 - This replaces the default "commit or push only when the user asks" for commits only; pushing still needs a request.
 
+## Environment preflight
+
+Cloud workspaces often install CLIs under `~/.local/bin` while a new agent shell starts with a narrower `PATH`. Before saying `rwx`, roborev, or another required CLI is missing or unavailable — or asking to skip the roborev pre-push gate — run session preflight once and keep the probe output in the transcript. Full protocol: [`skills/environment-preflight/SKILL.md`](skills/environment-preflight/SKILL.md).
+
+- Probe with `command -v` on the current `PATH`, then `~/.local/bin`, `/usr/local/bin`, and other known install dirs; read `~/.conductor-setup.log` when present.
+- Export discovered bin dirs into `PATH` for the session. Durable PATH fixes belong in the Conductor setup wrapper (here: `.conductor/settings.toml`), not advice to edit `~/.bashrc` in an ephemeral sandbox.
+- Say **not found at** probed locations with evidence attached; do not claim **not installed** without setup-log or provisioning proof.
+- An explicit user order to skip roborev still requires post-push recovery: run `rwx run .rwx/roborev.yml --wait` on the pushed HEAD and report the verdict.
+
 ## RWX
 
 Agents run CI on [RWX](https://www.rwx.com) before opening a PR. Full detail: [`skills/rwx/SKILL.md`](skills/rwx/SKILL.md).

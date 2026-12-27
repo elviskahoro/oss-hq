@@ -19,6 +19,7 @@ Baseline working agreements for every session in this workspace. Task-specific p
 - **Root cause over symptom.** Never "fix" by deleting a test, silencing a linter, adding `# type: ignore`, or swallowing an exception.
 - **Be decisive.** When there's a sensible default, pick it, say so in one line, and proceed. Ask only when the answer changes what you do and can't be found in the code, the ticket, or the conversation.
 - **Report faithfully.** If a test fails, a step was skipped, or you're unsure, say so plainly. Never claim something works without having run it.
+- **Environment preflight** — at session start (or before declaring a CLI missing), run the probe procedure in `skills/environment-preflight/SKILL.md` in oss-hq (or the repo's equivalent). A bare `command -v` miss is not enough to skip roborev or say a tool is unavailable.
 
 ## Follow-up items and tracking
 
@@ -55,7 +56,8 @@ Getting an open PR green is part of the job, not a favor to be asked for. At the
   - There is intentionally no global round or time limit; the cost of this open-ended loop is accepted so actionable findings are not abandoned because of a round count. Fix every actionable in-scope finding, including low and nit findings, and rerun review until clean or only parked/out-of-scope findings remain. Do not stop because many rounds have passed or because a review reports new distinct findings. After each review pass, send a concise progress update with findings fixed, new, and remaining, plus the next actions; continue without waiting for approval unless a finding meets the decision criteria below. Commit each fix batch before rerunning `rwx run .rwx/roborev.yml --wait`.
   - Track findings by repo-relative file and behavior so rewording does not make the same finding appear new. Keep working on each actionable in-scope finding through as many review rounds as needed; there is no per-finding attempt cap. Stop only when the finding is resolved, cannot be reproduced or shown to be actionable, or the next safe fix requires a major architectural change or refactor, a public-interface change, a product/design decision, or scope expansion. When a finding recurs, verify the behavior and try a different safe correction; do not repeat an unchanged fix or stop just because it recurred. When findings prescribe conflicting behavior, use tests or documented requirements to determine intent; if they do not resolve the conflict, ask the user instead of oscillating between fixes. If no actionable in-scope correction remains, report the evidence and ask for the needed decision. Continue with other findings while waiting, and never describe a non-clean review as clean.
   - Ask the user only before a fix that requires a major architectural change or refactor, a public-interface change, or a product/design decision. Report parked and out-of-scope findings with reasons at handoff. Do not ask whether to fix routine findings or silently expand scope.
-  - If the RWX roborev run is unavailable (unauthenticated, dispatch fails to start), skip it automatically without asking (do not wait for approval), and disclose `unavailable (reason)` in the PR body and handoff.
+  - If the RWX roborev run is unavailable (unauthenticated, dispatch fails to start), skip it automatically without asking (do not wait for approval), and disclose `unavailable (reason)` in the PR body and handoff. **PATH misses are not unavailability** — run environment preflight and extend `PATH` before treating `rwx` as missing.
+  - Before accepting or requesting a roborev gate skip, attach probe output from environment preflight. If the user explicitly orders a skip anyway, run `rwx run .rwx/roborev.yml --wait` on the pushed HEAD after push and report that verdict.
 - If the repo has a pre-flight or setup script (e.g. `scripts/conductor-*-preflight.sh`), run it rather than reinventing it.
 - State what you did **not** verify (e.g. couldn't run integration tests without credentials).
 
@@ -73,6 +75,7 @@ Getting an open PR green is part of the job, not a favor to be asked for. At the
 - Use the repo's own tooling (e.g. `uv`, `flox`, `npm`, `make`); don't mix in a second package manager.
 - Add a dependency only when the standard library or existing deps can't reasonably do the job. Pin versions the way the repo already does, and mention the new dependency and why in your summary.
 - Prefer reproducible commands over one-off machine state. If you had to change the environment to proceed, say how.
+- **PATH in sandboxes:** extend `PATH` in the current session when preflight finds off-PATH installs; put durable fixes in the repo's Conductor setup wrapper, not shell rc files that non-interactive agent shells may never source.
 - Temp files and experiments go in the session scratch directory, not the repo.
 
 ## Security and secrets
