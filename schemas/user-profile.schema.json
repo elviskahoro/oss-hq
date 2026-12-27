@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/elviskahoro/oss-hq/schemas/user-profile.schema.json",
+  "title": "Conductor user profile",
+  "description": "Durable preferences loaded at agent session start (stored as TOML on disk).",
+  "type": "object",
+  "required": ["version"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "type": "integer", "const": 1 },
+    "default_from_address": { "type": "string", "format": "email" },
+    "pronouns_line": { "type": "string" },
+    "signature_block": { "type": "string" },
+    "profile_links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["label", "url"],
+        "additionalProperties": false,
+        "properties": {
+          "label": { "type": "string", "minLength": 1 },
+          "url": { "type": "string", "format": "uri" }
+        }
+      }
+    },
+    "formatting_invariants": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "type": "string", "minLength": 1 },
+          {
+            "type": "object",
+            "required": ["rule"],
+            "additionalProperties": false,
+            "properties": { "rule": { "type": "string", "minLength": 1 } }
+          }
+        ]
+      }
+    }
+  }
+}

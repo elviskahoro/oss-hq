@@ -20,6 +20,7 @@ Baseline working agreements for every session in this workspace. Task-specific p
 - **Be decisive.** When there's a sensible default, pick it, say so in one line, and proceed. Ask only when the answer changes what you do and can't be found in the code, the ticket, or the conversation.
 - **Report faithfully.** If a test fails, a step was skipped, or you're unsure, say so plainly. Never claim something works without having run it.
 - **Environment preflight** — at session start (or before declaring a CLI missing), run the probe procedure in `skills/environment-preflight/SKILL.md` in oss-hq (or the repo's equivalent). A bare `command -v` miss is not enough to skip roborev or say a tool is unavailable.
+- **User profile** — durable personal defaults (email signature, pronouns, profile links, default from-address, formatting invariants) live in `~/.conductor/user-profile.toml` and load at session start. Before drafting or sending outbound mail, run helper `user-profile-context` (or `skills/user-profile/SKILL.md`). When the user states a standing preference (always/never/my signature/my address), update that file in the same turn without being asked.
 
 ## Receipts, links, and capability claims
 
@@ -109,7 +110,7 @@ Getting an open PR green is part of the job, not a favor to be asked for. At the
 
 ## Prompt helpers
 
-Prompts reference named helpers instead of inlining shell. Run one with `bash <(curl -fsSL "https://raw.githubusercontent.com/elviskahoro/oss-hq/${CONDUCTOR_PROMPTS_REF:-main}/scripts/conductor-prompts/<name>.sh") [args]`, or `scripts/conductor-prompts/<name>.sh` directly when this repo is checked out. Helpers: `pr-context`, `conflict-context`, `conflict-check`. If a helper can't be fetched, say so and stop on that step; don't reimplement it from memory.
+Prompts reference named helpers instead of inlining shell. Run one with `bash <(curl -fsSL "https://raw.githubusercontent.com/elviskahoro/oss-hq/${CONDUCTOR_PROMPTS_REF:-main}/scripts/conductor-prompts/<name>.sh") [args]`, or `scripts/conductor-prompts/<name>.sh` directly when this repo is checked out. Helpers: `pr-context`, `conflict-context`, `conflict-check`, `user-profile-context`. If a helper can't be fetched, say so and stop on that step; don't reimplement it from memory.
 
 ## When to stop and ask
 
