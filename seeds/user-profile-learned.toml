@@ -1,0 +1,26 @@
+# Example seed: durable preferences previously taught session-by-session.
+# Merge into ~/.conductor/user-profile.toml with:
+#   python3 ci/user_profile.py seed seeds/user-profile-learned.toml
+
+version = 1
+default_from_address = "you@example.com"
+pronouns_line = "they/them"
+
+signature_block = """
+Best,
+Your Name
+[Your Name](https://github.com/you) · Pronouns: they/them
+"""
+
+[[profile_links]]
+label = "LinkedIn"
+url = "https://www.linkedin.com/in/you"
+
+[[formatting_invariants]]
+rule = "Links in email bodies must be Markdown hyperlinks with descriptive anchor text, not bare URLs."
+
+[[formatting_invariants]]
+rule = "Include a blank line before the signature block."
+
+[[formatting_invariants]]
+rule = "Profile links in the signature use hyperlinked display names."
