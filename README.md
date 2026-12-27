@@ -170,6 +170,7 @@ read too.
 | If you want to… | Read |
 | --- | --- |
 | Set up a workspace, or fix one that came up missing tools | [`conductor-startup-script`](skills/conductor-startup-script/SKILL.md) |
+| Probe PATH before declaring a CLI missing or skipping roborev | [`environment-preflight`](skills/environment-preflight/SKILL.md) |
 | Debug a startup script that won't build in Conductor | [`conductor-cloud-startup-script-debugging`](skills/conductor-cloud-startup-script-debugging/SKILL.md) |
 | Test the startup script locally | [`run-startup-script-tests`](skills/run-startup-script-tests/SKILL.md) |
 | Share prompts with another project | [`conductor-prompts`](skills/conductor-prompts/SKILL.md) |

@@ -25,7 +25,7 @@ The CLI reads a token from, in order: `--access-token`, `$RWX_ACCESS_TOKEN`, the
 rwx whoami          # token kind, organization, user
 ```
 
-In Conductor cloud workspaces the startup script validates `RWX_ACCESS_TOKEN` and persists it to `~/.config/rwx/accesstoken` (see [`conductor-startup-script`](../conductor-startup-script/SKILL.md)). If `rwx whoami` fails, run `rwx login` in a terminal or set `RWX_ACCESS_TOKEN` in the workspace's environment variables and re-run setup.
+In Conductor cloud workspaces the startup script validates `RWX_ACCESS_TOKEN` and persists it to `~/.config/rwx/accesstoken` (see [`conductor-startup-script`](../conductor-startup-script/SKILL.md)). If `command -v rwx` fails, run [`environment-preflight`](../environment-preflight/SKILL.md) before concluding `rwx` is missing (`~/.local/bin` is a common install path). If `rwx whoami` fails after `rwx` resolves, run `rwx login` in a terminal or set `RWX_ACCESS_TOKEN` in the workspace's environment variables and re-run setup.
 
 ### One token per RWX workspace
 
