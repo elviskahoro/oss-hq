@@ -9,6 +9,8 @@ Canonical, repo-adoptable version: [`AGENT-LABELS.md`](../../AGENT-LABELS.md).
 
 Sandbox agents can't see each other. The only shared state is the issue: labels, comments, linked PRs. Labels are a **signal, not a lock**: GitHub has no compare-and-swap, so claim then verify.
 
+**The issue is a GitHub issue in the owning repo — never a Linear ticket.** Linear tickets do not track PR work; if a task reaches you as a Linear link/ID, mirror it into a GitHub issue (`gh issue create`, Linear link in the body as context) and claim that.
+
 Design follows [beads](https://github.com/gastownhall/beads) (claim = status + holder; `status::*` scoped labels as in its GitHub sync, `internal/github/mapping.go`) and Gas City (`hold:*` and `human` gate dispatch, `internal/beadmeta/hold_labels.go`; we fold its holds into `status::*` rather than keeping a second family). Studied at beads `126b30a` and gascity `e8547dc`. The label protocol itself is new; neither project implements it on GitHub.
 
 ## Labels

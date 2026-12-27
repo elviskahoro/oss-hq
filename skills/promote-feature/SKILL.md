@@ -94,17 +94,14 @@ cargo clippy -p warp_tui --all-targets --tests -- -D warnings
 
 If the promotion changes behavior beyond flag lists or configuration, run affected tests before Clippy. Format once after all other changes are complete. Do not rerun earlier checks after formatting or add a full presubmit unless explicitly required; CI owns broader platform and workspace coverage.
 
-### Create a follow-up Linear issue
+### Create a follow-up GitHub issue
 
-After the PR lands, create a Linear issue to remind the team to remove the flag. Use the Linear MCP tool:
+After the PR lands, create a GitHub issue in this repo to remind the team to remove the flag — never a Linear ticket, which does not track PR work:
 
+```bash
+gh issue create \
+  --title "Remove FeatureFlag::YourFeature after stabilization" \
+  --body "FeatureFlag::YourFeature was promoted to Stable in <PR link>. Remove the flag and dead code branches after 1–2 release cycles. Follow the \`remove-feature-flag\` skill."
 ```
-save_issue(
-  title: "Remove FeatureFlag::YourFeature after stabilization",
-  team: <your team>,
-  assignee: "me",
-  description: "FeatureFlag::YourFeature was promoted to Stable in <PR link>. Remove the flag and dead code branches after 1–2 release cycles. Follow the `remove-feature-flag` skill.",
-  labels: ["tech-debt"],
-  priority: 4  // Low
-)
-```
+
+Use only labels that already exist in the repo (`gh label list`) — don't invent one.

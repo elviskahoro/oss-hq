@@ -112,9 +112,10 @@ create_pr = '''
      Installed into a repo's .conductor settings [prompts].create_pr by
      scripts/install-conductor-prompts.py — do not hand-edit the TOML copy.
      Upstream history: gtm-sdk prompts/conductor/create-pr.md (incl. #921).
-     Repo-specific references (Linear, design/ artifacts,
+     Repo-specific references (GitHub issues, design/ artifacts,
      roborev) follow the cross-repo conventions — where a repo's own
-     instructions differ, the repo wins. -->
+     instructions differ, the repo wins. Work is tracked in GitHub
+     issues in the owning repo, never in Linear tickets. -->
 
 # Creating Pull Requests
 
@@ -127,7 +128,7 @@ Concretely:
 - Lead with the **problem**, not the change.
 - Name the **alternatives** you considered, briefly. Skip if there were no meaningful ones.
 - Call out what reviewers should **scrutinize**, not what they should take on faith.
-- Link the **breadcrumb trail** — Linear ticket, design spec/plan, predecessor PR.
+- Link the **breadcrumb trail** — GitHub issue, design spec/plan, predecessor PR. (Never a Linear ticket: GitHub issues in the owning repo are the tracker for PR work.)
 - **Never** summarize the diff. The reviewer is about to read it.
 
 A reader who skims your description should walk away with the mental model needed to read the diff with intention.
@@ -165,20 +166,19 @@ Don't paper over these. The repo's agent instructions (AGENTS.md/CLAUDE.md) appl
 
 A strong Why section comes from upstream artifacts, not from the diff. Pull from these sources in parallel where possible:
 
-**Linear ticket** — if the branch name matches `(feature|agent)/<team>-<number>-<slug>` (e.g., `feature/ai-268-foo`, `agent/eng-1234-bar`):
-
-1. Extract the ticket ID with a regex like `[A-Z]+-\d+` (case-insensitive).
-2. Read it via `mcp__linear__get_issue` with the identifier.
-3. Lift the problem statement and acceptance criteria into the Why section — **paraphrase, don't paste**. A wall of quoted ticket text isn't a PR description.
-4. Save the URL for the Links section.
-
-Skip the Linear lookup when the repo doesn't use Linear (no Linear MCP configured, no matching branch pattern) — rely on the sources below.
-
-**GitHub issue** — never wait to be told. Also look for one yourself: `#NNN` or an issue number in the branch name, commit messages, and `.context/` notes, then `gh issue list --search "<branch topic>" --state open`. State the result explicitly (issue #N: fully / partially resolved, or none found). If the user linked or named a GitHub issue this session (a URL, `#NNN`, or an issue the branch was created for, e.g., `conductor/gtm-sdk-issue-608`):
+**GitHub issue — the tracker.** PR work is tracked in GitHub issues in the owning repo, never in Linear. Never wait to be told. Look for one yourself: `#NNN` or an issue number in the branch name, commit messages, and `.context/` notes, then `gh issue list --search "<branch topic>" --state open`. State the result explicitly (issue #N: fully / partially resolved, or none found). If none exists for this work, create one in the owning repo with `gh issue create` (problem statement as the body) and claim it per Step 1 before publishing — do not create a Linear ticket instead, and do not open the PR untracked. If the user linked or named a GitHub issue this session (a URL, `#NNN`, or an issue the branch was created for, e.g., `conductor/gtm-sdk-issue-608`):
 
 1. Note whether it's same-repo or cross-repo (a bare `#NNN` or number is same-repo; a URL or `owner/repo#NNN` names the repo explicitly — keep that `owner/repo` around for every later step). Fetch it with `gh issue view <number>` for a same-repo issue, or `gh issue view <number> --repo <owner/repo>` otherwise, to confirm it's still open and pull the problem statement into the Why section — paraphrase, don't paste.
 2. Ask yourself (and, if unclear, the user) whether this PR **fully** resolves the issue or only partial work. Carry that determination into Step 7's leading issue line and Step 9.
 3. Save the issue reference for the leading issue line (and Links, if useful) either way.
+
+**Linear ticket (context only, never the tracker)** — only when the user handed you a Linear link/ID, or the branch name matches `(feature|agent)/<team>-<number>-<slug>` (e.g., `feature/ai-268-foo`):
+
+1. Extract the ticket ID with a regex like `[A-Z]+-\d+` (case-insensitive) and read it via `mcp__linear__get_issue`.
+2. Lift the problem statement and acceptance criteria into the Why section — **paraphrase, don't paste**.
+3. Mirror it into GitHub: if no GitHub issue covers this work yet, create one in the owning repo carrying that problem statement (and link the Linear ticket from its body as context), claim it per Step 1, and use its `#NNN` for the leading issue line. The Linear ticket is never the PR's tracking issue — don't put `Closes AI-NNN`, don't claim or close it, don't create a new one for follow-ups discovered while working.
+
+Skip the Linear lookup when no Linear link/ID was handed to you and the branch pattern doesn't match — rely on the GitHub issue above.
 
 **Design artifacts** — scan `design/` (when the repo uses the design-artifact convention) for backlog/done files matching the branch topic:
 
@@ -267,7 +267,7 @@ Rules:
 - **No Conventional Commits prefix.** Do **not** use `feat:`, `fix:`, `refactor:`, `chore:`, `docs:`, etc. Even if recent commits or PRs use them, PR titles in this ecosystem are full sentences. Commit messages and PR titles are different surfaces.
 - **Under 70 characters where possible**, but clarity wins over brevity — GitHub truncates in list views, so front-load the most important words.
 - **Specific.** "Fix off-by-one in Apollo pagination cursor causing missed contacts" — not "Bug fix" or "Improvements".
-- **No ticket IDs in the title.** They go in Links.
+- **No issue IDs in the title.** They go in Links (the GitHub issue, never a Linear ticket).
 - **No trailing period.**
 - **Avoid bare imperative verbs** like "Add", "Fix", "Update" as the first word when a why-framing is possible. They're allowed when the why genuinely is the action (e.g., a clear bugfix), but check first whether the motivation can lead instead.
 
@@ -289,7 +289,7 @@ Closes #NNN
 <Issue line goes FIRST, outside every droppable section, so dropping Links can never drop it. Mandatory for each same-repo issue Step 2 confirmed this PR fully resolves; use `Refs #NNN` for partial or cross-repo; delete the line only when Step 2 found no issue.>
 
 ## Why
-<1-3 paragraphs. Lead with the problem or constraint. State the motivation. Reference upstream context (ticket, spec) by link, not paraphrase. The reviewer should finish this section understanding what would happen if the PR were *not* merged.>
+<1-3 paragraphs. Lead with the problem or constraint. State the motivation. Reference upstream context (GitHub issue, spec) by link, not paraphrase. The reviewer should finish this section understanding what would happen if the PR were *not* merged.>
 
 ## Trade-offs
 <Only if there were meaningful alternatives. Format: "Chose X over Y because Z." Skip if the approach was obvious or there was only one reasonable way.>
@@ -307,7 +307,7 @@ Closes #NNN
 <Required, never drop. Filled in after Step 13: "all green (gh pr checks <n>)" or the pending/failing checks and why. Never "none yet": watch until they report.>
 
 ## Links
-- Linear: [TEAM-NNN](https://linear.app/...)
+- GitHub issue: #NNN (the tracker; a Linear ticket, if one supplied context, belongs linked from the GitHub issue — not here as the tracking link)
 - Spec: design/backlog-...-spec-01.md
 - Plan: design/backlog-...-plan-01.md
 - Related PRs: #NNN
@@ -323,7 +323,7 @@ Section guidance:
 | Test plan | When testing required judgment calls | Small changes with full unit coverage |
 | Roborev | Always | Never. Report the Step 5 outcome. |
 | Checks | Always | Never. Report the Step 13 outcome. |
-| Links | If any upstream artifact exists | True greenfield work with no ticket, spec, or predecessor PR |
+| Links | If any upstream artifact exists | True greenfield work with no issue, spec, or predecessor PR |
 
 ### Step 8: Show a preview when requested
 
@@ -565,10 +565,10 @@ When the user directly asks to create or open a PR, complete the required checks
 
 ```markdown
 ## Why
-The Apollo `search_people` paginator was dropping the last page of results because the cursor check used `>` instead of `>=`. Affected every batch where total results were an exact multiple of page_size — roughly 10% of runs. Caught when a TAM build was missing ~50 known contacts ([AI-1234](https://linear.app/...)).
+The Apollo `search_people` paginator was dropping the last page of results because the cursor check used `>` instead of `>=`. Affected every batch where total results were an exact multiple of page_size — roughly 10% of runs. Caught when a TAM build was missing ~50 known contacts ([#123](https://github.com/owner/repo/issues/123)).
 
 ## Links
-- Linear: [AI-1234](https://linear.app/...)
+- GitHub issue: #123
 ```
 
 (Trade-offs, Risks, Test plan dropped — small obvious fix, full coverage exists.)
@@ -592,7 +592,7 @@ Considered `tenacity` instead. Rejected because the call sites already have idio
 Changes the *shape* of exceptions that bubble up: `AttioRateLimit` is now wrapped in `RetryExhausted` after N attempts. Two existing callers caught `AttioRateLimit` directly; both updated in this PR. Grep for `AttioRateLimit` returns no other matches.
 
 ## Links
-- Linear: [AI-2891](https://linear.app/...)
+- GitHub issue: #2891
 - Spec: design/backlog-202604010000-attio_retry_decorator-spec-01.md
 ```
 
@@ -621,9 +621,9 @@ What's wrong: the Summary paraphrases the diff, the Test plan has no reasoning, 
 
 | What happened | What to do |
 | --- | --- |
-| Linear MCP unavailable or ticket not found | Continue without the Linear context. Note in Links: "Linear ticket: AI-NNN (MCP unavailable at draft time)" and let the user fill in. |
-| Branch doesn't match a Linear pattern | Skip the Linear lookup. Rely on design artifacts and conversation. |
-| No design artifact, no ticket, no clear Why from the conversation | Stop. Ask the user: "I can't establish a specific Why for this PR from the available context. Can you summarize the motivation in 1-2 sentences?" |
+| Linear MCP unavailable or ticket not found | Continue without the Linear context; the GitHub issue is still the tracker. Note it in your summary so the user can fill in the context. |
+| Branch doesn't match a Linear pattern | Skip the Linear lookup. Rely on the GitHub issue, design artifacts, and conversation. |
+| No GitHub issue, no design artifact, and no clear Why from the conversation | Stop. Ask the user: "I can't establish a specific Why for this PR from the available context. Can you summarize the motivation in 1-2 sentences?" |
 | `gh pr create` fails (auth, network, no remote) | Surface the error to the user. Don't retry without diagnosing. |
 | User rejects the draft | Take their feedback and rewrite. Don't argue. |
 | User directly asks to create or open a PR | Treat that as publication authorization and skip the draft preview; continue through the required checks and protection gates |
@@ -634,7 +634,8 @@ What's wrong: the Summary paraphrases the diff, the Test plan has no reasoning, 
 | --- | --- | --- |
 | Drafting before pre-flight checks | PR opened against stale base, with uncommitted work left behind | Run the pre-flight batch first |
 | Not checking for an existing PR | Duplicate PR, or `gh pr create` errors out | Always `gh pr view` first |
-| Pasting the Linear ticket verbatim | Description becomes a wall of duplicated text | Paraphrase the problem statement; link the rest |
+| Pasting the issue (or Linear ticket) verbatim | Description becomes a wall of duplicated text | Paraphrase the problem statement; link the rest |
+| Opening a Linear ticket for the PR or a follow-up | Work is tracked outside the repo the PR merges into; `Closes #N` can't reach it | Create/claim the GitHub issue in the owning repo; Linear is context at most |
 | Filling all sections regardless of signal | Skim-defeating filler | Drop sections that don't carry meaning |
 | Requiring draft approval after a direct request to publish | Adds a redundant approval gate and blocks the requested action | Follow Step 0; preview only when requested or when intent is unclear |
 | Inheriting the default 🤖 footer | Violates the repo's no-AI-attribution rule | Strip it from the body |
@@ -648,7 +649,8 @@ What's wrong: the Summary paraphrases the diff, the Test plan has no reasoning, 
 
 - **About to make the first `git push` without running `rwx run .rwx/roborev.yml --wait` first.** This is the repository-wide roborev gate defined in the repo's agent instructions; no PR should skip it. Later pushes that only fix failed checks (linters, tests) do not rerun it — see Step 5's delta test.
 - **About to `git push` with more commits than the PR needs.** Squash to a coherent set first (Step 4); don't rely on GitHub's "Squash and merge" button to clean up history before review.
-- Drafting a PR with no Linear ticket, no design artifact, and no conversation-derived motivation.
+- Drafting a PR with no GitHub issue, no design artifact, and no conversation-derived motivation.
+- About to create a Linear ticket to track this PR's work or a follow-up, instead of a GitHub issue in the owning repo.
 - Writing more than 3 paragraphs in Why. If you need that much, the work is probably two PRs.
 - Including a `## Summary` section. This is the default template's tell — replace with `## Why`.
 - Including a 🤖 footer.
@@ -915,13 +917,14 @@ Report outcomes from live tool results in this session, not from narration or me
 
 ## Follow-up items and tracking
 
+- **GitHub issues are the tracker — never Linear.** All coding work, PR work, and follow-ups are tracked as GitHub issues in the owning repo (`gh issue create`, claimed per `skills/github-issue-claims/SKILL.md` in oss-hq). **Never create a Linear ticket for code work** — not for the task itself, not for a follow-up, not because a prompt, branch name, or prior ticket mentions Linear. If you are handed a Linear link/ID for a code task, treat it as source material only: read it if you can, then create (or find) the GitHub issue in the owning repo and work from that; link the Linear ticket from the GitHub issue as context, never the other way round. The only Linear uses left standing are the ones that already name Linear explicitly (the `ai` repo's report-to-Linear pipeline, the Linear MSG inbox of emails, the beads-sync pull pilot) — none of them track PRs.
 - **Create GitHub issues to track follow-up items** — deferred work, out-of-scope findings, known limitations, TODOs you'd otherwise leave in a comment. Use `gh issue create` in the current repo.
   - Don't search for duplicates first; just create the issue.
   - Title: specific and actionable ("Retry Attio 429s with Retry-After backoff", not "Improve retries").
   - Body: the problem, where it was found (file/PR/commit), why it was deferred, and a suggested approach or acceptance criteria if known. Link the originating PR or issue.
   - Only use labels that exist (`gh label list`). Don't invent them.
   - Don't leave bare `TODO`/`FIXME` comments in code as the only record; if one is warranted, reference the issue number.
-- **Linear links:** if given a Linear URL or ticket ID (`[A-Z]+-\d+`), use the Linear MCP (`mcp__linear__get_issue`) to fetch the issue details before starting. Take the problem statement, acceptance criteria, and linked docs from it; paraphrase rather than paste. If the MCP is unavailable, say so and continue with what the user gave you.
+- **Linear links:** a Linear URL/ID handed to you for a code task is context, not the tracker (see the first bullet above). You may read it via `mcp__linear__get_issue` to lift the problem statement and acceptance criteria — paraphrase rather than paste — but then create/find the GitHub issue in the owning repo and track the work there. If the MCP is unavailable, say so and continue with what the user gave you. Never reply by creating or updating a Linear ticket for PR work.
 - **GitHub links / `#NNN`:** fetch with `gh issue view <number>` (add `--repo <owner/repo>` for cross-repo). Note whether the work fully or only partly resolves it.
 - **Don't auto-close.** Only use `Closes`/`Fixes`/`Resolves` keywords when the work fully resolves a same-repo issue. Otherwise link without the keyword.
 - Tell the user which issues you created, with URLs, in your final message.
@@ -1008,7 +1011,7 @@ Otherwise, proceed.
 
 | What happened | What to do |
 | --- | --- |
-| Linear MCP unavailable or ticket not found | Continue with the context you have; note it in your summary so the user can fill in. |
+| Linear MCP unavailable or ticket not found | Continue with the context you have and the GitHub issue; note the missed Linear context in your summary so the user can fill in. |
 | `gh` not authenticated or no network | Say so and stop on that step. Don't work around it with other credentials or services. |
 | Tests fail for reasons unrelated to your change | Confirm by running them on the base branch, report it, and track it as an issue; don't "fix" unrelated failures silently. |
 | Hook, lint, or type check blocks a commit | Fix the underlying issue. Don't bypass. |

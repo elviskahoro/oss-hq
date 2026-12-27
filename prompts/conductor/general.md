@@ -35,13 +35,14 @@ Report outcomes from live tool results in this session, not from narration or me
 
 ## Follow-up items and tracking
 
+- **GitHub issues are the tracker — never Linear.** All coding work, PR work, and follow-ups are tracked as GitHub issues in the owning repo (`gh issue create`, claimed per `skills/github-issue-claims/SKILL.md` in oss-hq). **Never create a Linear ticket for code work** — not for the task itself, not for a follow-up, not because a prompt, branch name, or prior ticket mentions Linear. If you are handed a Linear link/ID for a code task, treat it as source material only: read it if you can, then create (or find) the GitHub issue in the owning repo and work from that; link the Linear ticket from the GitHub issue as context, never the other way round. The only Linear uses left standing are the ones that already name Linear explicitly (the `ai` repo's report-to-Linear pipeline, the Linear MSG inbox of emails, the beads-sync pull pilot) — none of them track PRs.
 - **Create GitHub issues to track follow-up items** — deferred work, out-of-scope findings, known limitations, TODOs you'd otherwise leave in a comment. Use `gh issue create` in the current repo.
   - Don't search for duplicates first; just create the issue.
   - Title: specific and actionable ("Retry Attio 429s with Retry-After backoff", not "Improve retries").
   - Body: the problem, where it was found (file/PR/commit), why it was deferred, and a suggested approach or acceptance criteria if known. Link the originating PR or issue.
   - Only use labels that exist (`gh label list`). Don't invent them.
   - Don't leave bare `TODO`/`FIXME` comments in code as the only record; if one is warranted, reference the issue number.
-- **Linear links:** if given a Linear URL or ticket ID (`[A-Z]+-\d+`), use the Linear MCP (`mcp__linear__get_issue`) to fetch the issue details before starting. Take the problem statement, acceptance criteria, and linked docs from it; paraphrase rather than paste. If the MCP is unavailable, say so and continue with what the user gave you.
+- **Linear links:** a Linear URL/ID handed to you for a code task is context, not the tracker (see the first bullet above). You may read it via `mcp__linear__get_issue` to lift the problem statement and acceptance criteria — paraphrase rather than paste — but then create/find the GitHub issue in the owning repo and track the work there. If the MCP is unavailable, say so and continue with what the user gave you. Never reply by creating or updating a Linear ticket for PR work.
 - **GitHub links / `#NNN`:** fetch with `gh issue view <number>` (add `--repo <owner/repo>` for cross-repo). Note whether the work fully or only partly resolves it.
 - **Don't auto-close.** Only use `Closes`/`Fixes`/`Resolves` keywords when the work fully resolves a same-repo issue. Otherwise link without the keyword.
 - Tell the user which issues you created, with URLs, in your final message.
@@ -128,7 +129,7 @@ Otherwise, proceed.
 
 | What happened | What to do |
 | --- | --- |
-| Linear MCP unavailable or ticket not found | Continue with the context you have; note it in your summary so the user can fill in. |
+| Linear MCP unavailable or ticket not found | Continue with the context you have and the GitHub issue; note the missed Linear context in your summary so the user can fill in. |
 | `gh` not authenticated or no network | Say so and stop on that step. Don't work around it with other credentials or services. |
 | Tests fail for reasons unrelated to your change | Confirm by running them on the base branch, report it, and track it as an issue; don't "fix" unrelated failures silently. |
 | Hook, lint, or type check blocks a commit | Fix the underlying issue. Don't bypass. |

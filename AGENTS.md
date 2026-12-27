@@ -145,6 +145,8 @@ Reporting findings to Linear moved to the `ai` repo: `.rwx/report-to-linear.yml`
 
 Claim an issue before any work. Labels are a signal, not a lock. Canonical protocol (claim comment format `claim: <id> <branch> <UTC time>`, verify, takeover): [`AGENT-LABELS.md`](AGENT-LABELS.md); short version: [`skills/github-issue-claims`](skills/github-issue-claims/SKILL.md).
 
+**GitHub issues are the tracker, never Linear.** Every coding task and PR — and every follow-up found while doing one — gets a GitHub issue in the owning repo, claimed per the protocol below and closed by the PR's `Closes #N`. Never create a Linear ticket for PR work (agents kept doing this: AI-1150, AI-1151, AI-1152 in Dec 2026, all for PR-bound work). A Linear link handed to you for a code task is context to mirror into a GitHub issue, not a ticket to work from. Linear stays only for what already names it: the `ai` repo's report-to-Linear pipeline, the MSG team's email inbox, and the beads-sync pull pilot ([`skills/beads-sync`](skills/beads-sync/SKILL.md)) — none track PRs. If the work an earlier session filed in Linear reaches you, create the GitHub issue, link the Linear ticket from it as context, and say so in your handoff.
+
 | Label | Meaning |
 | --- | --- |
 | `status::in_progress` | Claimed and being worked on by an agent. Do not pick up. |
