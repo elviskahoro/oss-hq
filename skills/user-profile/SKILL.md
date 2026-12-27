@@ -34,7 +34,7 @@ Before drafting or sending mail:
 2. If output is present, treat it as authoritative for signature, sender, links, and formatting unless the user overrides **in this session**.
 3. Call `resolve_from_address` behavior: use `default_from_address` when set; if multiple identities exist in the mail tool schema and the profile has no default, **ask once before drafting** — never infer at send time.
 
-Pair with email-drafting guidance (reply headers, approval on the final draft) in sibling agent docs issues; this skill owns **what** to remember, not the full reply template.
+Pair with **`skills/email-drafting/SKILL.md`** for reply headers, quoted originals, and revision layout; this skill owns **what** to remember, not the full reply template.
 
 ## Save reflex (same turn, no prompt)
 

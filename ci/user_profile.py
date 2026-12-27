@@ -232,12 +232,18 @@ def render_session_context(profile: UserProfile) -> str:
         "update `~/.conductor/user-profile.toml` in the same turn without being asked. "
         "Confirm in one line. See `skills/user-profile/SKILL.md`."
     )
+    lines.append(
+        "For reply layout (headers, quoted original, revisions), see `skills/email-drafting/SKILL.md`."
+    )
     return "\n".join(lines)
 
 
 def mail_draft_checklist(profile: UserProfile) -> list[str]:
     """Ordered reminders for outbound mail drafting (used by eval and agents)."""
-    checklist: list[str] = []
+    checklist: list[str] = [
+        "Open replies with From/To/Cc/Date/Subject, full quoted original, then the draft "
+        "(repeat headers on every revision; see skills/email-drafting/SKILL.md).",
+    ]
     if profile.default_from_address:
         checklist.append(f"Set From to {profile.default_from_address} before drafting.")
     for rule in profile.formatting_invariants:

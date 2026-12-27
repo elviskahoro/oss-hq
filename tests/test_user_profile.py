@@ -58,8 +58,10 @@ def test_mail_draft_eval_uses_saved_rules_without_reteaching(tmp_path: Path):
     profile = up.load_profile(path)
     assert profile is not None
     checklist = up.mail_draft_checklist(profile)
+    assert any("email-drafting/SKILL.md" in item for item in checklist)
     assert any("From to you@example.com" in item for item in checklist)
     assert any("hyperlinks" in item.lower() for item in checklist)
     assert any("signature" in item.lower() for item in checklist)
     rendered = up.render_session_context(profile)
     assert "user-profile/SKILL.md" in rendered
+    assert "email-drafting/SKILL.md" in rendered
