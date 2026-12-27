@@ -35,7 +35,7 @@ tasks:
   - key: pytest
     use: [code, uv]
     tool-cache: test-prompts-pytest
-    run: uv run --no-project --with pytest --with typer pytest tests/
+    run: uv run --no-project --with pytest --with typer --with "tomlkit>=0.15.1" pytest tests/
 
   - key: prompts-drift
     use: [code, uv]
