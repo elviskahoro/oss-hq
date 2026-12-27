@@ -1,8 +1,8 @@
 {
   "items": [
     { "repo": "strawberry-graphql/strawberry", "number": 4736, "why": "RecursionError on self-referential inputs; the bug OPAQUE_INPUTS works around (sdk-python-linear#200)" },
-    { "repo": "strawberry-graphql/strawberry", "number": 4758, "why": "Fixes #4736; merge + release unblocks sdk-python-linear#200" },
-    { "repo": "elviskahoro/sdk-python-linear", "number": 200, "why": "Gated on strawberry#4758 merge + release; provisional retest at 4c19d9f passed (codegen, --check, 696 tests), rerun on released version before dropping OPAQUE_INPUTS" },
+    { "repo": "strawberry-graphql/strawberry", "number": 4758, "why": "PR fixing #4736 (cyclic input codegen); OPEN + CHANGES_REQUESTED as of 2026-12-27, head 4c19d9f; merge + release unblocks sdk-python-linear#200; cron alerts when this PR closes" },
+    { "repo": "elviskahoro/sdk-python-linear", "number": 200, "why": "status::blocked-external — drop OPAQUE_INPUTS only after strawberry#4758 ships; provisional retest still passes (2026-12-27 on 0.349.0 + PR overlay); rerun on released strawberry before implementing" },
     { "repo": "strawberry-graphql/strawberry", "number": 4761, "why": "Escapes Python keywords in generated fields (in/and/or/not in Linear filters); local scripts/pydantic_plugin.py workaround until it lands (sdk-python-linear#200)" },
     { "repo": "strawberry-graphql/strawberry", "number": 4735, "why": "Field arguments dropped; BUG-6/7 workaround in scripts/codegen.py (sdk-python-linear#147)" },
     { "repo": "strawberry-graphql/strawberry", "number": 4090, "why": "Directive definitions, option 1 (ignore); competes with #4093; BUG-1 (sdk-python-linear#147)" },
