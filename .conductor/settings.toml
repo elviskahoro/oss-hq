@@ -897,6 +897,7 @@ Baseline working agreements for every session in this workspace. Task-specific p
 - **Report faithfully.** If a test fails, a step was skipped, or you're unsure, say so plainly. Never claim something works without having run it.
 - **Environment preflight** — at session start (or before declaring a CLI missing), run the probe procedure in `skills/environment-preflight/SKILL.md` in oss-hq (or the repo's equivalent). A bare `command -v` miss is not enough to skip roborev or say a tool is unavailable.
 - **User profile** — durable personal defaults (email signature, pronouns, profile links, default from-address, formatting invariants) live in `~/.conductor/user-profile.toml` and load at session start. Before drafting or sending outbound mail, run helper `user-profile-context` (or `skills/user-profile/SKILL.md`). When the user states a standing preference (always/never/my signature/my address), update that file in the same turn without being asked.
+- **Email drafting** — before showing a mail draft or revision in chat, follow `skills/email-drafting/SKILL.md`: source headers and the full quoted original precede the body on the first reply; every revision repeats that header block (tool preview wins over paraphrase when they disagree).
 
 ## Receipts, links, and capability claims
 

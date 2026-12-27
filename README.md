@@ -188,6 +188,7 @@ read too.
 | Link someone to an RWX vault | [`rwx-vault-link`](skills/rwx-vault-link/SKILL.md) |
 | Check whether a GitHub issue is already being worked on, or claim it | [`github-issue-claims`](skills/github-issue-claims/SKILL.md) (adopt in other repos: [`AGENT-LABELS.md`](AGENT-LABELS.md)) |
 | Persist durable user preferences (signature, sender, formatting rules) across sessions | [`user-profile`](skills/user-profile/SKILL.md) |
+| Present mail drafts with source headers, quoted originals, and reviewable revisions | [`email-drafting`](skills/email-drafting/SKILL.md) |
 | Run roborev reviews in RWX CI, or copy the pipeline to another repo | [`roborev-rwx`](skills/roborev-rwx/SKILL.md) |
 | Run Entire self-hosted Trail Agents on RWX | [`entire-agents-rwx`](skills/entire-agents-rwx/SKILL.md) |
 | Create, list, show, or link Entire trails | [`entire-trail`](.agents/skills/entire-trail/SKILL.md) |
