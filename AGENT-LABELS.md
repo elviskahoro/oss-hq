@@ -2,7 +2,7 @@
 
 Read this from any repository to adopt the oss-hq issue-claim convention. Sandbox agents can't see each other; the only shared state is the issue (labels, comments, linked PRs). Labels are a **signal, not a lock**: GitHub has no compare-and-swap, so claim, then verify.
 
-Canonical source: this file on oss-hq `main`; copies in other repos are snapshots, so link rather than copy. The skill [`skills/github-issue-claims`](skills/github-issue-claims/SKILL.md) is the short agent-facing version. Design basis: [beads](https://github.com/gastownhall/beads) (`status::*` scoped labels, claim = status + holder) and Gas City (`hold` and `human` gate dispatch). The GitHub protocol itself is new; neither project implements it.
+Canonical source: this file on oss-hq `main`; copies in other repos are snapshots, so link rather than copy. The skill [`skills/github-issue-claims`](skills/github-issue-claims/SKILL.md) is the short agent-facing version. This protocol governs **GitHub issues in the owning repo — the tracker for all coding and PR work. Never create or work from a Linear ticket for code work**; a Linear link handed to you is context to mirror into a GitHub issue (link it from the issue body), not the thing to claim. Design basis: [beads](https://github.com/gastownhall/beads) (`status::*` scoped labels, claim = status + holder) and Gas City (`hold` and `human` gate dispatch). The GitHub protocol itself is new; neither project implements it.
 
 ## 1. Adopt it in your repo
 
