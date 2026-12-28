@@ -1365,7 +1365,9 @@ beacon_collector_watchdog_ensure() {
   {
     printf '%s\n' '#!/usr/bin/env bash'
     printf '%s\n' 'set -u'
+    # shellcheck disable=SC2016 # literal lines for collector-watchdog.sh; ${HOME} expands here, the rest at watchdog runtime
     printf '%s\n' 'export PATH="'"${HOME}"'/.local/bin:/usr/local/bin:${PATH}"'
+    # shellcheck disable=SC2016
     printf '%s\n' 'INTERVAL="${BEACON_COLLECTOR_WATCHDOG_INTERVAL:-60}"'
     printf '%s\n' 'while true; do'
     printf '%s\n' '  if command -v beacon >/dev/null 2>&1; then'
@@ -1373,6 +1375,7 @@ beacon_collector_watchdog_ensure() {
     printf '%s\n' '      timeout 60 setsid beacon endpoint repair --user --service none </dev/null >/dev/null 2>&1 || true'
     printf '%s\n' '    fi'
     printf '%s\n' '  fi'
+    # shellcheck disable=SC2016
     printf '%s\n' '  sleep "${INTERVAL}"'
     printf '%s\n' 'done'
   } >"${wd}"
