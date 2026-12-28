@@ -1329,7 +1329,127 @@ beacon_check_dataset() {
   return 0
 }
 
-# beacon_setup: configure the local endpoint for Claude Code, then send a test event.
+# beacon_service_mode: Conductor sandboxes run sandbox-init as PID 1 with systemd
+# offline, so the collector must use Beacon's supervised backend (--service none).
+beacon_service_mode() {
+  if [[ -r /proc/1/comm ]] && grep -qx systemd /proc/1/comm 2>/dev/null; then
+    printf '%s' auto
+  else
+    printf '%s' none
+  fi
+}
+
+# beacon_otlp_forward_args: when BEACON_OTLP_ENDPOINT is set, append forward flags to
+# the array name passed as $1 and set $2 (nameref int) to 1. Headers use a 0600 file.
+beacon_otlp_forward_args() {
+  local -n _out_args=$1
+  local -n _out_fwd=$2
+  _out_fwd=0
+  [[ -n "${BEACON_OTLP_ENDPOINT:-}" ]] || return 0
+  _out_fwd=1
+  _out_args+=(--otlp-forward-endpoint "${BEACON_OTLP_ENDPOINT}" --otlp-forward-protocol "${BEACON_OTLP_PROTOCOL:-grpc}")
+  if [[ -n "${BEACON_OTLP_HEADERS:-}" ]]; then
+    local hdr="${WORK}/beacon-otlp-headers"
+    (umask 077 && printf '%s\n' "${BEACON_OTLP_HEADERS}" >"${hdr}")
+    _out_args+=(--otlp-forward-headers-file "${hdr}")
+  fi
+}
+
+# beacon_collector_watchdog_ensure: supervised collectors are not restarted by the OS.
+# A detached loop repairs when doctor fails (covers resume after the VM sleeps).
+beacon_collector_watchdog_ensure() {
+  [[ "$(beacon_service_mode)" == none ]] || return 0
+  local dir="${HOME}/.beacon/endpoint" wd="${HOME}/.beacon/endpoint/collector-watchdog.sh"
+  local pidf="${dir}/collector-watchdog.pid" log="${dir}/collector-watchdog.out"
+  mkdir -p "${dir}"
+  {
+    printf '%s\n' '#!/usr/bin/env bash'
+    printf '%s\n' 'set -u'
+    printf '%s\n' 'export PATH="'"${HOME}"'/.local/bin:/usr/local/bin:${PATH}"'
+    printf '%s\n' 'INTERVAL="${BEACON_COLLECTOR_WATCHDOG_INTERVAL:-60}"'
+    printf '%s\n' 'while true; do'
+    printf '%s\n' '  if command -v beacon >/dev/null 2>&1; then'
+    printf '%s\n' '    if ! timeout 30 beacon endpoint doctor --user </dev/null >/dev/null 2>&1; then'
+    printf '%s\n' '      timeout 60 setsid beacon endpoint repair --user --service none </dev/null >/dev/null 2>&1 || true'
+    printf '%s\n' '    fi'
+    printf '%s\n' '  fi'
+    printf '%s\n' '  sleep "${INTERVAL}"'
+    printf '%s\n' 'done'
+  } >"${wd}"
+  chmod 0700 "${wd}"
+  if [[ -f "${pidf}" ]]; then
+    local oldpid
+    oldpid="$(tr -dc '0-9' <"${pidf}" 2>/dev/null || true)"
+    if [[ -n "${oldpid}" ]] && kill -0 "${oldpid}" 2>/dev/null; then
+      return 0
+    fi
+  fi
+  if command -v setsid >/dev/null 2>&1; then
+    setsid bash "${wd}" </dev/null >>"${log}" 2>&1 &
+  else
+    bash "${wd}" </dev/null >>"${log}" 2>&1 &
+  fi
+  echo $! >"${pidf}"
+}
+
+# beacon_ensure_collector_install: install or repair the local OTel collector under
+# --service none on sandboxes, then start the collector watchdog when supervised.
+beacon_ensure_collector_install() {
+  if ! command -v beacon >/dev/null 2>&1; then
+    return 0
+  fi
+  local svc fwd=0 hdr_rm=0
+  local -a args
+  svc="$(beacon_service_mode)"
+  args=(endpoint install --user --service "${svc}" --harness "")
+  beacon_otlp_forward_args args fwd
+  [[ ${fwd} -eq 1 && -n "${BEACON_OTLP_HEADERS:-}" ]] && hdr_rm=1
+  if [[ -f "${HOME}/.beacon/endpoint/config.json" ]]; then
+    if timeout 30 beacon endpoint doctor --user </dev/null >/dev/null 2>&1 3>&- 4>&-; then
+      record PASS beacon-collector "collector healthy (service=${svc})"
+      beacon_collector_watchdog_ensure
+      [[ ${fwd} -eq 0 ]] && return 0
+    elif timeout 60 setsid beacon endpoint repair --user --service "${svc}" </dev/null >/dev/null 2>&1 3>&- 4>&-; then
+      record PASS beacon-collector "collector repaired (beacon endpoint repair --user --service ${svc})"
+      beacon_collector_watchdog_ensure
+      [[ ${fwd} -eq 0 ]] && return 0
+    else
+      record WARN beacon-collector "collector unhealthy; repair failed; run beacon endpoint doctor"
+      beacon_collector_watchdog_ensure
+      return 0
+    fi
+  fi
+  if ! timeout 60 setsid beacon "${args[@]}" </dev/null >/dev/null 2>&1 3>&- 4>&-; then
+    [[ ${hdr_rm} -eq 1 ]] && rm -f "${WORK}/beacon-otlp-headers"
+    record WARN beacon-collector "beacon endpoint install failed; run beacon endpoint doctor"
+    return 0
+  fi
+  [[ ${hdr_rm} -eq 1 ]] && rm -f "${WORK}/beacon-otlp-headers"
+  local where="local only"
+  [[ ${fwd} -eq 1 ]] && where="forwarding OTLP to ${BEACON_OTLP_ENDPOINT}"
+  record PASS beacon-collector "collector installed (${where}; service=${svc})"
+  beacon_collector_watchdog_ensure
+  return 0
+}
+
+# beacon_cursor_ensure_hook: Conductor cloud agents are Cursor; install user hooks when missing.
+beacon_cursor_ensure_hook() {
+  if ! command -v beacon >/dev/null 2>&1; then
+    return 0
+  fi
+  if timeout 20 beacon endpoint hooks status --harness cursor </dev/null 2>&1 | grep -q 'installed=true'; then
+    record PASS beacon-cursor "Cursor hooks already installed"
+    return 0
+  fi
+  if timeout 30 beacon endpoint hooks install --harness cursor </dev/null >/dev/null 2>&1; then
+    record PASS beacon-cursor "Cursor endpoint hooks installed (~/.cursor/hooks.json)"
+  else
+    record WARN beacon-cursor "Cursor hook install failed; run beacon endpoint hooks install --harness cursor"
+  fi
+  return 0
+}
+
+# beacon_setup: local collector (watchdog on sandboxes), Cursor hooks, optional OTLP forward.
 # Optional forwarding to your own OTLP backend (never Beacon Cloud): set
 # BEACON_OTLP_ENDPOINT (grpc host:port, or base URL with BEACON_OTLP_PROTOCOL=http/protobuf)
 # and optionally BEACON_OTLP_HEADERS (newline-separated name=value, e.g. an auth token).
@@ -1339,43 +1459,13 @@ beacon_setup() {
     record SKIP beacon-setup "beacon not installed"
     return 0
   fi
-  local -a args=(endpoint install --harness claude-code)
-  local fwd=0 hdr=""
-  if [[ -f "${HOME}/.beacon/endpoint/config.json" ]]; then
-    # Installed but the collector may be down (no service manager in the sandbox,
-    # so nothing restarts it after a resume): repair when doctor fails, whether or
-    # not a forward is set.
-    if timeout 30 beacon endpoint doctor --user </dev/null >/dev/null 2>&1 3>&- 4>&-; then
-      record PASS beacon-setup "endpoint already installed and healthy"
-    elif timeout 60 setsid beacon endpoint repair --user </dev/null >/dev/null 2>&1 3>&- 4>&-; then
-      record PASS beacon-setup "endpoint was unhealthy; repaired (beacon endpoint repair --user)"
-    else
-      record WARN beacon-setup "endpoint unhealthy and repair failed; run beacon endpoint doctor"
-    fi
-    [[ -z "${BEACON_OTLP_ENDPOINT:-}" ]] && { beacon_check_dataset; return 0; }
-  fi
-  if [[ -n "${BEACON_OTLP_ENDPOINT:-}" ]]; then
-    fwd=1
-    args+=(--otlp-forward-endpoint "${BEACON_OTLP_ENDPOINT}" --otlp-forward-protocol "${BEACON_OTLP_PROTOCOL:-grpc}")
-    if [[ -n "${BEACON_OTLP_HEADERS:-}" ]]; then
-      hdr="${WORK}/beacon-otlp-headers"
-      (umask 077 && printf '%s\n' "${BEACON_OTLP_HEADERS}" >"${hdr}")
-      args+=(--otlp-forward-headers-file "${hdr}")
-    fi
-  fi
-  if ! timeout 60 setsid beacon "${args[@]}" </dev/null >/dev/null 2>&1 3>&- 4>&-; then
-    [[ -n "${hdr}" ]] && rm -f "${hdr}"
-    record WARN beacon-setup "beacon endpoint install failed; run beacon endpoint doctor"
-    return 0
-  fi
-  [[ -n "${hdr}" ]] && rm -f "${hdr}"
+  beacon_ensure_collector_install
+  beacon_cursor_ensure_hook
   beacon_check_dataset
-  local where="local only"
-  [[ ${fwd} -eq 1 ]] && where="forwarding OTLP to ${BEACON_OTLP_ENDPOINT}"
   if timeout 30 beacon endpoint test-event </dev/null >/dev/null 2>&1 3>&- 4>&-; then
-    record PASS beacon-setup "endpoint installed for claude-code (${where}); test event sent"
+    record PASS beacon-setup "test event sent"
   else
-    record WARN beacon-setup "endpoint installed (${where}) but test-event failed; run beacon endpoint doctor"
+    record WARN beacon-setup "test-event failed; run beacon endpoint doctor"
   fi
   return 0
 }
