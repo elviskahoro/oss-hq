@@ -15,6 +15,7 @@
       "sourceType": "github"
     },
     "migrate-from-gha": {
+      "commit": "64aff7bd41e04c7be5d5d72a3111b00361f9c955",
       "computedHash": "5ed703ffab53e2b26eae09c58a87c82a490ea9ab50c02afb3709090272cf95b1",
       "skillPath": "plugins/rwx/skills/migrate-from-gha/SKILL.md",
       "source": "rwx-cloud/skills",
@@ -42,12 +43,14 @@
       "sourceType": "github"
     },
     "review-gha-migration": {
+      "commit": "64aff7bd41e04c7be5d5d72a3111b00361f9c955",
       "computedHash": "a8e1388125ff02476149b73c767eaccb35941479f89bb6a222ed64d552511744",
       "skillPath": "plugins/rwx/skills/review-gha-migration/SKILL.md",
       "source": "rwx-cloud/skills",
       "sourceType": "github"
     },
     "rwx": {
+      "commit": "64aff7bd41e04c7be5d5d72a3111b00361f9c955",
       "computedHash": "e6087fac23576c534c48f66ff161fc15e44bafc94984cfaa42567e11805e523d",
       "skillPath": "plugins/rwx/skills/rwx/SKILL.md",
       "source": "rwx-cloud/skills",
