@@ -80,7 +80,11 @@ Tests run here, not locally: Conductor sandboxes have no pytest, so `python3 -m 
 
 ## Checking CI status
 
-To see what is failing on the current or a given branch, start with `rwx results -h`, then `rwx logs` for the failing task.
+On an open PR, watch checks with `gh pr checks <n> --watch --fail-fast` after each push. **Fail-fast** means stop watching as soon as any check reports `fail` — fix that check (do not keep waiting for pytest, integration, or other slow jobs on a commit that is already red on lint/trunk). Polling without `--watch` is fine only if you stop the moment a required check fails; long `sleep` loops while checks are already red is an anti-pattern.
+
+To see what is failing on the current or a given branch, start with `rwx results -h`, then `rwx logs` for the failing task. Parse the run id from the GitHub check URL or `gh pr checks` output, then `rwx logs <run-id>` (or `rwx results <run-id>` to find the failing task key). For Trunk lint (`RWX: lint`), local `trunk check` on changed files is often faster.
+
+After pushing a fix, canceling in-flight runs on a superseded SHA is best-effort: `rwx runs list --branch <branch>` and `rwx runs cancel <run-id>` for old in-progress runs (definitions with `on-overflow: cancel-running` also cancel stale runs when a new push starts).
 
 Always fix every other failing CI/CD check first. Never wait on Pullfrog: its result is reset on every push, so waiting on it is wasted. Fix the other failures, push, and let Pullfrog re-run against the final state.
 
@@ -92,7 +96,7 @@ Use the [`migrate-from-gha`](../migrate-from-gha/SKILL.md) skill, then [`review-
 
 - `rwx run --wait` starts a run and blocks until it finishes. Use it as the agent's validation step.
 - `rwx results [run-id]` shows what happened in a run; with no ID it uses the current branch (`--branch`, `--commit`, `--repo`, `--wait`).
-- `rwx runs list` lists runs (`--mine`, `--branch`, `--result-status failed`, `--limit`).
+- `rwx runs list` lists runs (`--mine`, `--branch`, `--result-status failed`, `--limit`); `rwx runs cancel <run-id>` stops an in-progress run on a superseded SHA after a fix push.
 - `rwx logs <task-id>` or `rwx logs <run-id> --task <key> --output DIR` downloads task logs.
 - `rwx lint .rwx/<name>.yml` validates a run definition (`--fix` applies available fixes). Run it after every edit to `.rwx/*.yml`.
 - `rwx docs search "<query>"` / `rwx docs pull <path>` read the docs. Use Bash for these, not WebFetch.
@@ -122,7 +126,7 @@ This repo's `.rwx/sandbox.yml` is already set up: it clones oss-hq, installs Nod
 
 Gotchas learned: `rwx sandbox exec -- <cmd>` runs a program, not a shell line, so wrap pipelines in `bash -c '...'`; edits sync up and down automatically, so test uncommitted script changes with `rwx sandbox exec -- bash -c 'scripts/skills-sync.sh owner/repo --dry-run'`; use `rwx sandbox exec --reset` after changing `sandbox.yml`. Use it instead of one-off `rwx run` debug definitions (each of those costs a full container start and a log download).
 
-Agent workflow: iterate with `rwx sandbox exec -- <targeted tests>`, then run only roborev (`rwx run .rwx/roborev.yml --wait`) before pushing; full CI runs on the PR and is watched after the push (`gh pr checks <n> --watch`). Installing the [RWX skill](https://www.rwx.com/docs/ai) teaches agents to do this, or instruct it explicitly. The "seconds to start" claim is the vendor's own, and sync timing is worth testing in your workflow.
+Agent workflow: iterate with `rwx sandbox exec -- <targeted tests>`, then run only roborev (`rwx run .rwx/roborev.yml --wait`) before pushing; full CI runs on the PR and is watched after the push with `gh pr checks <n> --watch --fail-fast` (see `prompts/conductor/create-pr.md` Step 13). Installing the [RWX skill](https://www.rwx.com/docs/ai) teaches agents to do this, or instruct it explicitly. The "seconds to start" claim is the vendor's own, and sync timing is worth testing in your workflow.
 
 ## Pulling full logs
 
