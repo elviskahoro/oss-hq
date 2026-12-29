@@ -40,7 +40,8 @@ Set these in the repo's Conductor environment variables, never inline in the scr
 | Tool | Command |
 | --- | --- |
 | roborev | `rwx run .rwx/roborev.yml --wait` (needs secret `AI_GATEWAY_API_KEY`; pins live in that file) |
-| pytest and the prompts/pin checks | `rwx run .rwx/test-prompts.yml --wait --fail-fast`, `rwx run .rwx/conductor-startup-script-cloud.yml --wait --fail-fast` |
+| pytest and prompt drift | `rwx run .rwx/test-prompts.yml --wait --fail-fast` (every PR) |
+| startup script, pins, container test | `rwx run .rwx/conductor-startup-script-cloud.yml --wait --fail-fast` (PRs only when startup-related paths change per `github/compare` in that file; always on `main`) |
 | lint, type check, format (trunk, ruff, pyright, pyrefly) | trunk runs inside RWX tasks, never as a local launcher |
 | one-off commands | `rwx sandbox exec -- <cmd>` |
 

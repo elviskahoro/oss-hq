@@ -9,6 +9,17 @@ Sources: the [rwx-cloud/skills](https://github.com/rwx-cloud/skills) `rwx` skill
 
 Reviewers don't want agent PRs without a green build, and agents often can't run the full suite locally. RWX lets the agent iterate against remote, parallelized CI until it passes, with no commit or push per attempt.
 
+## Official RWX agent skills
+
+Install or refresh the upstream skills (this repo vendors copies under `.agents/skills/` and pins them in `skills-lock.json`):
+
+```bash
+npx skills add rwx-cloud/skills -y          # rwx, migrate-from-gha, review-gha-migration
+npx skills update rwx migrate-from-gha review-gha-migration -p -y
+```
+
+Use [`migrate-from-gha`](../migrate-from-gha/SKILL.md) and [`review-gha-migration`](../review-gha-migration/SKILL.md) when translating GitHub Actions; query docs with `rwx docs search` / `rwx docs pull` (Bash, not WebFetch).
+
 ## Linking to the RWX UI
 
 The `rwx` CLI prints no URLs for vaults. When the user asks for a link, build it from the org name in `rwx whoami`; never guess other paths or send them to `cloud.rwx.com/vaults`.
@@ -87,6 +98,12 @@ To see what is failing on the current or a given branch, start with `rwx results
 After pushing a fix, canceling in-flight runs on a superseded SHA is best-effort: `rwx runs list --branch <branch>` and `rwx runs cancel <run-id>` for old in-progress runs (definitions with `on-overflow: cancel-running` also cancel stale runs when a new push starts).
 
 Always fix every other failing CI/CD check first. Never wait on Pullfrog: its result is reset on every push, so waiting on it is wasted. Fix the other failures, push, and let Pullfrog re-run against the final state.
+
+## PR path gates (`github/compare`)
+
+RWX has no native `paths:` on `pull_request` triggers ([event triggers](https://www.rwx.com/docs/event-triggers)). Gate expensive tasks with the [`github/compare`](https://www.rwx.com/docs/packages/github/compare) package: `base-ref` / `head-ref` from the PR, newline-separated `patterns`, then `if: ${{ tasks.<key>.values.has-changes == 'true' }}` on downstream tasks.
+
+In oss-hq, **prompt-only PRs** (e.g. `prompts/conductor/*.md` and the reinstalled `.conductor/settings.toml`) must not run the amazonlinux **container-test** — that belongs in `.rwx/conductor-startup-script-cloud.yml` only when **startup** paths change. Prompt drift is already enforced on every PR by `.rwx/test-prompts.yml` (`install-conductor-prompts.py --check`). Split compares when one workflow mixes slow integration tests with fast lint: e.g. `startup-relevant` (provisioning script, pins, container-test) vs `prompt-tooling-relevant` (`scripts/conductor-prompts/**`, `install-conductor-prompts.py`). `main` pushes still set `init.always: "true"` to run the full matrix.
 
 ## Migrating from GitHub Actions
 

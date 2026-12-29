@@ -32,7 +32,7 @@ Do not assume Docker Desktop is available. Stop the VM with `colima stop` when d
 
 ## Run it
 
-Same command CI uses (`.rwx/conductor-startup-script-cloud.yml`):
+Same command CI uses (`.rwx/conductor-startup-script-cloud.yml`, **container-test** task only when startup-related files change on a PR — not on prompt-only PRs; see `skills/rwx/SKILL.md`):
 
 ```bash
 docker run --platform linux/amd64 --rm \
