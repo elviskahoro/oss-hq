@@ -35,7 +35,24 @@ The script exports `GIT_LFS_SKIP_SMUDGE=1` at startup so later git operations (s
 
 - `RWX_ACCESS_TOKEN`: validated before it's written atomically to `~/.config/rwx/accesstoken`, so a bad token never overwrites a good one.
 - `GH_TOKEN` (or `GITHUB_TOKEN`): read by `gh` itself; the `gh-auth` stage only validates it with `gh auth status` (WARN when unset/rejected). This repo's `.env.cloud` already carries `GH_TOKEN`.
-- `GTM_SDK_GITHUB_TOKEN`: optional for ordinary workspaces. In a repository whose locked Python project references `gtm-sdk/cli`, it authenticates initialization of the private `gtm-sdk` submodule and enables a late `uv sync --dev --frozen --python 3.13` retry. It is used only by a temporary Git credential helper and is not persisted. Because Conductor runs this pasted setup script after automatic mise dependency installation, a successful retry may install dependencies without clearing an earlier preparation-stage failure; verify the overall preparation result separately.
+- `GTM_SDK_GITHUB_TOKEN`: optional when `GH_TOKEN`/`GITHUB_TOKEN` is already set with read access to `elviskahoro/gtm-sdk`. In a repository whose locked Python project references `gtm-sdk` (git lock or `gtm-sdk/cli` submodule), the startup script resolves a token in order: `GTM_SDK_GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, then `gh auth token` from an existing gh login. Git receives it only through a temporary credential helper or `scripts/gtm-sdk-git-credential-helper.sh`; nothing is persisted. **Mise consumers:** Conductor runs `mise deps install` before the pasted bootstrap task, so git fetches there are unauthenticated unless the consuming repo wires the committed helper into `.mise.toml` `[env]` (see below). A successful `gtm-sdk-deps` retry may still leave an earlier `mise deps install` failure on the preparation summary; verify end-to-end after setting tokens.
+
+### Mise repos with private git Python deps
+
+Copy `scripts/gtm-sdk-git-credential-helper.sh` from this repo into the consuming repo (same relative path is fine). In `.mise.toml`, point Git at it and set `GTM_SDK_GITHUB_TOKEN` or `GH_TOKEN` in Conductor workspace env vars:
+
+```toml
+[env]
+GIT_CONFIG_COUNT = "3"
+GIT_CONFIG_KEY_0 = "credential.helper"
+GIT_CONFIG_VALUE_0 = ""
+GIT_CONFIG_KEY_1 = "credential.helper"
+GIT_CONFIG_VALUE_1 = "{{ config_root }}/scripts/gtm-sdk-git-credential-helper.sh"
+GIT_CONFIG_KEY_2 = "credential.useHttpPath"
+GIT_CONFIG_VALUE_2 = "true"
+```
+
+(`config_root` is mise's project root; adjust the helper path if you place the file elsewhere.)
 
 ## Where the moved tools run
 

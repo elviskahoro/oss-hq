@@ -46,6 +46,11 @@
 # never inline). Without it rwx installs but stays unauthenticated (WARN).
 set -euo pipefail
 
+STARTUP_SCRIPT_DIR=""
+if [[ -n "${BASH_SOURCE[0]:-}" ]] && [[ -f "${BASH_SOURCE[0]}" ]]; then
+  STARTUP_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+fi
+
 # Save the original stdout/stderr as fd 3/4 BEFORE the log redirect: the
 # summary and any final error are surfaced there as well, so a failing
 # setup is visible wherever its output is presented, not only in the log
@@ -1512,11 +1517,49 @@ gtm_install() {
   record PASS gtm "gtm-linear ${lv}; gtm-attio ${av}"
 }
 
+# Token for private gtm-sdk Git operations — never logged. Precedence:
+# GTM_SDK_GITHUB_TOKEN, GH_TOKEN, GITHUB_TOKEN, then gh auth token from an
+# existing gh login (only when gh is on PATH and authenticated).
+gtm_sdk_resolve_github_token() {
+  if [[ -n "${GTM_SDK_GITHUB_TOKEN:-}" ]]; then
+    printf '%s' "${GTM_SDK_GITHUB_TOKEN}"
+    return 0
+  fi
+  if [[ -n "${GH_TOKEN:-}" ]]; then
+    printf '%s' "${GH_TOKEN}"
+    return 0
+  fi
+  if [[ -n "${GITHUB_TOKEN:-}" ]]; then
+    printf '%s' "${GITHUB_TOKEN}"
+    return 0
+  fi
+  if command -v gh >/dev/null 2>&1; then
+    local t=""
+    t="$(GH_TOKEN= GITHUB_TOKEN= gh auth token 2>/dev/null || true)"
+    if [[ -n "${t}" ]]; then
+      printf '%s' "${t}"
+      return 0
+    fi
+  fi
+  return 1
+}
+
+gtm_sdk_missing_token_message() {
+  log "error: no GitHub token for private gtm-sdk — set GTM_SDK_GITHUB_TOKEN or GH_TOKEN in Conductor environment variables (read access to elviskahoro/gtm-sdk)"
+}
+
 # Writes the Git credential helper that answers only for the private gtm-sdk
 # repository, reading the token from the environment at lookup time.
 gtm_sdk_write_credential_helper() { # <path>
   local helper="$1"
-  cat >"${helper}" <<'GTM_CREDENTIAL_HELPER'
+  local source=""
+  if [[ -n "${STARTUP_SCRIPT_DIR:-}" ]]; then
+    source="${STARTUP_SCRIPT_DIR}/gtm-sdk-git-credential-helper.sh"
+  fi
+  if [[ -n "${source}" && -f "${source}" ]]; then
+    cp "${source}" "${helper}"
+  else
+    cat >"${helper}" <<'GTM_CREDENTIAL_HELPER'
 #!/usr/bin/env bash
 set -euo pipefail
 [[ "${1:-}" == "get" ]] || exit 0
@@ -1539,11 +1582,12 @@ https:github.com:elviskahoro/gtm-sdk | https:github.com:elviskahoro/gtm-sdk.git)
   exit 0
   ;;
 esac
-token="${GTM_SDK_GITHUB_TOKEN:-}"
+token="${GTM_SDK_GITHUB_TOKEN:-${GH_TOKEN:-${GITHUB_TOKEN:-}}}"
 [[ -n "${token}" ]] || exit 0
 [[ "${token}" != *$'\n'* && "${token}" != *$'\r'* ]] || exit 1
 printf 'username=x-access-token\npassword=%s\n\n' "${token}"
 GTM_CREDENTIAL_HELPER
+  fi
   chmod 700 "${helper}"
 }
 
@@ -1573,14 +1617,16 @@ gtm_sdk_dependency_repair() {
   # longest match for this repository, so it wins over any sandbox rewrite of
   # github.com to a local proxy; the token reaches only this one uv process.
   if [[ "${git_source}" == 1 ]]; then
-    if [[ -z "${GTM_SDK_GITHUB_TOKEN:-}" ]]; then
-      log "error: GTM_SDK_GITHUB_TOKEN is required to fetch the private gtm-sdk dependency"
+    local sdk_token=""
+    if ! sdk_token="$(gtm_sdk_resolve_github_token)"; then
+      gtm_sdk_missing_token_message
       return 1
     fi
     local git_helper="${WORK}/gtm-sdk-credential-helper"
     gtm_sdk_write_credential_helper "${git_helper}"
     if ! (
       unset GIT_TRACE GIT_TRACE_CURL GIT_CURL_VERBOSE GIT_TRACE_PACKET GIT_TRACE2 GIT_TRACE2_EVENT GIT_TRACE2_PERF
+      export GTM_SDK_GITHUB_TOKEN="${sdk_token}"
       export GIT_CONFIG_COUNT=4
       export GIT_CONFIG_KEY_0="credential.helper" GIT_CONFIG_VALUE_0=""
       export GIT_CONFIG_KEY_1="credential.helper" GIT_CONFIG_VALUE_1="${git_helper}"
@@ -1588,10 +1634,10 @@ gtm_sdk_dependency_repair() {
       export GIT_CONFIG_KEY_3="url.https://github.com/elviskahoro/gtm-sdk.insteadOf" GIT_CONFIG_VALUE_3="https://github.com/elviskahoro/gtm-sdk"
       GIT_TERMINAL_PROMPT=0 uv sync --dev --frozen --python 3.13
     ) >"${WORK}/gtm-sdk-git-sync.log" 2>&1; then
-      log "error: uv sync --dev --frozen --python 3.13 failed fetching gtm-sdk from git; check repository access and GTM_SDK_GITHUB_TOKEN"
+      log "error: uv sync --dev --frozen --python 3.13 failed fetching gtm-sdk from git; check repository access and token scopes for elviskahoro/gtm-sdk"
       return 1
     fi
-    record PASS gtm-sdk-deps "gtm-sdk fetched from git with GTM_SDK_GITHUB_TOKEN and uv dependencies synced with Python 3.13"
+    record PASS gtm-sdk-deps "gtm-sdk fetched from git with workspace GitHub token and uv dependencies synced with Python 3.13"
     return 0
   fi
 
@@ -1625,8 +1671,9 @@ gtm_sdk_dependency_repair() {
       log "error: gtm-sdk/cli is missing but the gtm-sdk submodule is not uninitialized"
       return 1
     fi
-    if [[ -z "${GTM_SDK_GITHUB_TOKEN:-}" ]]; then
-      log "error: GTM_SDK_GITHUB_TOKEN is required to initialize the private gtm-sdk submodule"
+    local sdk_token=""
+    if ! sdk_token="$(gtm_sdk_resolve_github_token)"; then
+      gtm_sdk_missing_token_message
       return 1
     fi
 
@@ -1637,10 +1684,11 @@ gtm_sdk_dependency_repair() {
     # user configuration. These command-scoped values contain no credential.
     if ! (
       unset GIT_TRACE GIT_TRACE_CURL GIT_CURL_VERBOSE GIT_TRACE_PACKET GIT_TRACE2 GIT_TRACE2_EVENT GIT_TRACE2_PERF
+      export GTM_SDK_GITHUB_TOKEN="${sdk_token}"
       export GIT_TERMINAL_PROMPT=0
       git -c url.https://github.com/.insteadOf='git@github.com:' -c url.https://github.com/.insteadOf='ssh://git@github.com/' -c credential.helper= -c "credential.helper=${helper}" -c credential.useHttpPath=true submodule update --init --recursive -- gtm-sdk
     ) >"${WORK}/gtm-sdk-submodule.log" 2>&1; then
-      log "error: private gtm-sdk submodule checkout failed; check repository access and GTM_SDK_GITHUB_TOKEN"
+      log "error: private gtm-sdk submodule checkout failed; check repository access and token scopes for elviskahoro/gtm-sdk"
       return 1
     fi
   fi
