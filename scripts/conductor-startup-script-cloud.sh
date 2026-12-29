@@ -1526,12 +1526,18 @@ gtm_sdk_resolve_github_token() {
     return 0
   fi
   if [[ -n "${GH_TOKEN:-}" ]]; then
-    printf '%s' "${GH_TOKEN}"
-    return 0
+    if GH_TOKEN="${GH_TOKEN}" gh auth status >/dev/null 2>&1; then
+      printf '%s' "${GH_TOKEN}"
+      return 0
+    fi
+    log "warning: GH_TOKEN is set but rejected by GitHub; ignored for gtm-sdk git auth"
   fi
   if [[ -n "${GITHUB_TOKEN:-}" ]]; then
-    printf '%s' "${GITHUB_TOKEN}"
-    return 0
+    if GITHUB_TOKEN="${GITHUB_TOKEN}" gh auth status >/dev/null 2>&1; then
+      printf '%s' "${GITHUB_TOKEN}"
+      return 0
+    fi
+    log "warning: GITHUB_TOKEN is set but rejected by GitHub; ignored for gtm-sdk git auth"
   fi
   if command -v gh >/dev/null 2>&1; then
     local t=""
@@ -1545,7 +1551,7 @@ gtm_sdk_resolve_github_token() {
 }
 
 gtm_sdk_missing_token_message() {
-  log "error: no GitHub token for private gtm-sdk — set GTM_SDK_GITHUB_TOKEN or GH_TOKEN in Conductor environment variables (read access to elviskahoro/gtm-sdk)"
+  log "error: no valid GitHub token for private gtm-sdk — set GTM_SDK_GITHUB_TOKEN in Conductor environment variables (read access to elviskahoro/gtm-sdk); a rejected platform GH_TOKEN is ignored"
 }
 
 # Writes the Git credential helper that answers only for the private gtm-sdk
