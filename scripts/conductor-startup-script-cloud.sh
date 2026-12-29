@@ -231,7 +231,7 @@ infisical_install() {
 # --- rwx --------------------------------------------------------------------
 # Pinned static release binary (RWX is not in nixpkgs/Flox; their docs
 # recommend pinning for scripted use). Reuse-if-present.
-RWX_PIN="v3.40.0"
+RWX_PIN="v3.41.0"
 
 rwx_install() {
   if command -v rwx >/dev/null 2>&1; then
@@ -242,10 +242,10 @@ rwx_install() {
   os="$(uname -s | tr '[:upper:]' '[:lower:]')"
   arch="$(uname -m | sed s/arm64/aarch64/)"
   case "${os}-${arch}" in
-  linux-x86_64) sha256="bd4d0605203ff2e6532fcbfa5ef32b392e86b39a2fd996ccb3978ee35ed5de42" ;;
-  linux-aarch64) sha256="79c5155c392ec93e3a77cd177c4e530f59415c2de145b3d1645b5a18890d1bd0" ;;
-  darwin-x86_64) sha256="5c52e0d3669ef5c992e224e919b89c7ff0447b6f9af197c0237ba09314f6ed67" ;;
-  darwin-aarch64) sha256="24bcfaba1d4ebeaa530cfbe0c97faff9ba0ff6e4d7169ee3629b6acdec38f3c7" ;;
+  linux-x86_64) sha256="bf00d54b3cc2b5a533d5d963d391538c8ee4e3102c74f0ffc7cde6f02e418531" ;;
+  linux-aarch64) sha256="adee51cde03d3bda22c7cbf150755815c9e343f441c1d54152f31fd0117d7c28" ;;
+  darwin-x86_64) sha256="8cb7cbad7b5abb118e8e14acc30668b2951674deb9fc6592329a099b9086bc50" ;;
+  darwin-aarch64) sha256="67151ec58c4e4bd662874eba2e4030e8a44cb94538fc03cd69af2f9a618fcdca" ;;
   *)
     log "error: no pinned rwx asset for ${os}-${arch}"
     return 1
