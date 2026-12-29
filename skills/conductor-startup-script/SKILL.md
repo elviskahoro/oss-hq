@@ -31,6 +31,8 @@ Paste-safety: the file must contain no triple double quotes and no backslash lin
 
 Set these in the repo's Conductor environment variables, never inline in the script. `.env.cloud` is a template you can fill in and copy over.
 
+The script exports `GIT_LFS_SKIP_SMUDGE=1` at startup so later git operations (submodules, `skills-sync`-style clones inside setup) do not fail when an org's Git LFS budget is exhausted. That export does **not** cover Cloud Computer **build** clones of repositories listed under **Settings → Cloud computer**; those run before the install script. If a build log shows `smudge filter lfs failed` or `exceeded its LFS budget` on `git clone`, see `conductor-cloud-startup-script-debugging` (symptom 4).
+
 - `RWX_ACCESS_TOKEN`: validated before it's written atomically to `~/.config/rwx/accesstoken`, so a bad token never overwrites a good one.
 - `GH_TOKEN` (or `GITHUB_TOKEN`): read by `gh` itself; the `gh-auth` stage only validates it with `gh auth status` (WARN when unset/rejected). This repo's `.env.cloud` already carries `GH_TOKEN`.
 - `GTM_SDK_GITHUB_TOKEN`: optional for ordinary workspaces. In a repository whose locked Python project references `gtm-sdk/cli`, it authenticates initialization of the private `gtm-sdk` submodule and enables a late `uv sync --dev --frozen --python 3.13` retry. It is used only by a temporary Git credential helper and is not persisted. Because Conductor runs this pasted setup script after automatic mise dependency installation, a successful retry may install dependencies without clearing an earlier preparation-stage failure; verify the overall preparation result separately.

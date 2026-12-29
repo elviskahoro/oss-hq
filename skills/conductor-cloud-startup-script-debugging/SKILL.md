@@ -27,6 +27,21 @@ The filter looks like a command-substitution / injection matcher, so it fires on
 1. **Empty script builds, real script gives the 403 → script TEXT is rejected.** Bisect (below). Do not chase GitHub App / org / plan / token causes first: that was the wrong theory in the original debugging session.
 2. **Empty script also gives the 403 → genuine authorization problem:** Pro plan + organization, Conductor GitHub App access to the repo, org role, expired sign-in in the Mac app. Contact Conductor support with the build ID.
 3. **Build starts and fails with `snapshot config script exited with code N`:** the 403 is cleared and your script ran. Read the build logs (select the build status). Code 2 on a deliberately truncated test file is a bash syntax error and means "passed the filter".
+4. **`git clone` exits 128, `smudge filter lfs failed`, `exceeded its LFS budget`, or `Clone succeeded, but checkout failed` during a Cloud Computer build:** not a startup-script bug. Conductor clones every configured repository **before** organization environment variables and **before** the install-software script run ([Cloud Computer docs](https://www.conductor.build/docs/cloud/cloud-computer)). `export GIT_LFS_SKIP_SMUDGE=1` in `scripts/conductor-startup-script-cloud.sh` (and in per-workspace setup) only affects git operations **after** that paste runs; it does not change the build-time clone.
+
+   Verified workaround for the failing repo: clone with smudge skipped leaves pointer files and a clean tree:
+
+   ```bash
+   GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 https://github.com/elviskahoro/warp-agent /tmp/test
+   ```
+
+   Unblock the build (pick one):
+
+   - List only **`elviskahoro/warp-agent`** under **Settings → Cloud computer → Repositories** (drop duplicate/stale URLs for the same tree). Remove it entirely when sandboxes rarely need LFS blobs (Windows `.pdb` files under `warp/app/assets/windows/`).
+   - **Restore LFS quota** on the GitHub account that owns the repo (GitHub billing → Git LFS data pack).
+   - **Ask Conductor** to export `GIT_LFS_SKIP_SMUDGE=1` (or equivalent) for Cloud Computer repository clones so pointer checkouts succeed when blobs are optional; org-level env vars today are applied after clone per the docs above.
+
+   After a pointer checkout, agents can run `git lfs pull` inside that repo when they truly need the blobs and quota allows.
 
 ## How a build works (Conductor docs)
 
