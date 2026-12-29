@@ -1,0 +1,14 @@
+.rwx/pullfrog-fork-sync.yml
+  h_2de9cc37cded86 34,57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "36c062f044d11a1696bc516dae0e14d84f05a1b1",
+  "prompts": {},
+  "humans": {
+    "h_2de9cc37cded86": {
+      "author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}

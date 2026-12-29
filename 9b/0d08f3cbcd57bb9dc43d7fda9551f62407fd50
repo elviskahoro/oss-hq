@@ -1,0 +1,21 @@
+ci/dispatch_issues.py
+  s_50bf489969ea85::t_00a163b800563f 67-77,86
+skills/issue-workspaces/SKILL.md
+  s_50bf489969ea85::t_b7f2e5cb779dea 31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9b0d08f3cbcd57bb9dc43d7fda9551f62407fd50",
+  "prompts": {},
+  "sessions": {
+    "s_50bf489969ea85": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "73ec6f81-f867-4ca2-ad1f-be61863aa320",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}

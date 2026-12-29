@@ -1,0 +1,19 @@
+skills/run-startup-script-tests/SKILL.md
+  s_d4050fe2a559e8::t_f7e43f845c91e4 50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "39c26751132d029b42a463d2e24d4de190cf8a3f",
+  "prompts": {},
+  "sessions": {
+    "s_d4050fe2a559e8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c84d7c2f-9e18-4f7c-8f31-4d74f904e117",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}

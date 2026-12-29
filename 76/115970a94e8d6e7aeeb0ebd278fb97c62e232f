@@ -1,0 +1,49 @@
+prompts/conductor/resolve-merge-conflicts.md
+  s_81cef7eea3d860::t_024c1dd9f61d88 1
+skills/conductor-prompts/SKILL.md
+  s_81cef7eea3d860::t_024c1dd9f61d88 20
+scripts/install-conductor-prompts.py
+  s_81cef7eea3d860::t_024c1dd9f61d88 5,34,90
+prompts/README.md
+  s_81cef7eea3d860::t_024c1dd9f61d88 75
+.rwx/test-prompts.yml
+  s_81cef7eea3d860::t_024c1dd9f61d88 23
+.rwx/check-closed-issues.yml
+  s_81cef7eea3d860::t_024c1dd9f61d88 25
+.rwx/conductor-startup-script-cloud.yml
+  s_81cef7eea3d860::t_024c1dd9f61d88 24
+pyproject.toml
+  s_81cef7eea3d860::t_024c1dd9f61d88 2
+prompts/conductor/fix-errors.md
+  s_81cef7eea3d860::t_024c1dd9f61d88 1
+.conductor/settings.toml
+  s_81cef7eea3d860::t_024c1dd9f61d88 144,146,637,813,907,932
+skills/flox-sandbox-harness/SKILL.md
+  s_81cef7eea3d860::t_024c1dd9f61d88 10
+prompts/conductor/create-pr.md
+  s_81cef7eea3d860::t_024c1dd9f61d88 1
+.rwx/floxhub-provision-check.yml
+  s_81cef7eea3d860::t_024c1dd9f61d88 18
+README.md
+  s_81cef7eea3d860::t_024c1dd9f61d88 1,187
+prompts/conductor/general.md
+  s_81cef7eea3d860::t_024c1dd9f61d88 1,95
+uv.lock
+  s_81cef7eea3d860::t_373fb1be14bb67 178
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "76115970a94e8d6e7aeeb0ebd278fb97c62e232f",
+  "prompts": {},
+  "sessions": {
+    "s_81cef7eea3d860": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "97e0270c-1e90-4170-ba00-e79d879c699e",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}

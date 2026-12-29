@@ -1,0 +1,21 @@
+scripts/install-conductor-prompts.py
+  s_84bbbf898237d9::t_b9aa89f3793b2c 118,124-125,128-129,131-136
+AGENTS.md
+  s_84bbbf898237d9::t_a5ac7f8f42348d 54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e3350eedb3a555ef639e09ae715a59cdcbb6427d",
+  "prompts": {},
+  "sessions": {
+    "s_84bbbf898237d9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3626a63a-1ab1-4378-8716-4a99d3a65ce7",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}

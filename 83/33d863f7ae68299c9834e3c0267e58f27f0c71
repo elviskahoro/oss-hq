@@ -1,0 +1,23 @@
+AGENTS.md
+  s_2f92835d011e3f::t_8b4e9472d5edda 46-49
+README.md
+  s_2f92835d011e3f::t_9198e027d2dd97 186
+skills/rwx-vault-link/SKILL.md
+  s_2f92835d011e3f::t_d92d43abdd2c73 1-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "8333d863f7ae68299c9834e3c0267e58f27f0c71",
+  "prompts": {},
+  "sessions": {
+    "s_2f92835d011e3f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a8993fb0-cc80-4453-bc1f-5d86b897aa48",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}

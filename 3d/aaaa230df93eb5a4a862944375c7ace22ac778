@@ -1,0 +1,25 @@
+AGENTS.md
+  s_99a9fd6f9aabb3::t_0490ad0c25f1e5 90-92
+.rwx/check-closed-issues.yml
+  s_99a9fd6f9aabb3::t_0490ad0c25f1e5 4-6,32-34
+AGENT-LABELS.md
+  s_99a9fd6f9aabb3::t_0490ad0c25f1e5 44
+scripts/check-closed-issues.py
+  s_99a9fd6f9aabb3::t_0490ad0c25f1e5 5-12,15-16,18,27-41,46-95,108-115,121-135
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3daaaa230df93eb5a4a862944375c7ace22ac778",
+  "prompts": {},
+  "sessions": {
+    "s_99a9fd6f9aabb3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3c4a6193-fce3-42e4-bbbb-940b2fbb4b89",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}

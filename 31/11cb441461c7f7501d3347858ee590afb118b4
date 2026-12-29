@@ -1,0 +1,14 @@
+scripts/conductor-startup-script-cloud-test.sh
+  h_2de9cc37cded86 156-158
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "3111cb441461c7f7501d3347858ee590afb118b4",
+  "prompts": {},
+  "humans": {
+    "h_2de9cc37cded86": {
+      "author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}

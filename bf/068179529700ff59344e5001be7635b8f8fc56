@@ -1,0 +1,30 @@
+.roborev.toml
+  h_2de9cc37cded86 10
+.rwx/pullfrog.yml
+  h_2de9cc37cded86 80
+.rwx/roborev.yml
+  h_2de9cc37cded86 39
+AGENTS.md
+  h_2de9cc37cded86 63
+prompts/roborev-pullfrog-adopt-pipeline.md
+  h_2de9cc37cded86 19-20,89
+prompts/roborev-pullfrog-code-review-vault-migration.md
+  h_2de9cc37cded86 15-16,43,69
+rwx-packages/pullfrog/rwx-package.yml
+  h_2de9cc37cded86 5,12,203
+rwx-packages/roborev/rwx-package.yml
+  h_2de9cc37cded86 5,12,80,130
+skills/pullfrog-kilo-setup/SKILL.md
+  h_2de9cc37cded86 16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bf068179529700ff59344e5001be7635b8f8fc56",
+  "prompts": {},
+  "humans": {
+    "h_2de9cc37cded86": {
+      "author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}

@@ -1,0 +1,28 @@
+.gitmodules
+  h_2de9cc37cded86 22-27
+.rwx/pullfrog.yml
+  h_2de9cc37cded86 80
+AGENTS.md
+  h_2de9cc37cded86 121-123
+forks/pullfrog
+  h_2de9cc37cded86 1
+forks/roborev
+  h_2de9cc37cded86 1
+rwx-packages/pullfrog/rwx-package.yml
+  h_2de9cc37cded86 5,28
+scripts/sync-forks.sh
+  h_2de9cc37cded86 1-177
+skills/fork-sync/SKILL.md
+  h_2de9cc37cded86 1-65
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "282eacb6d42e778f763785d5dc24e03d6e0d647e",
+  "prompts": {},
+  "humans": {
+    "h_2de9cc37cded86": {
+      "author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}

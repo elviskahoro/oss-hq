@@ -1,0 +1,19 @@
+AGENTS.md
+  s_2210e0c90cd9ea::t_60eba024119dee 18-27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7f83e92fc6c2d44073e6e3d614afb51c289e7c5c",
+  "prompts": {},
+  "sessions": {
+    "s_2210e0c90cd9ea": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "edfcce2e-9161-4a8e-a35e-e7416cee677c",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}

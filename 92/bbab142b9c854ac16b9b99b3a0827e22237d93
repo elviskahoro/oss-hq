@@ -1,0 +1,14 @@
+.conductor/settings.toml
+  h_2de9cc37cded86 759,1144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "92bbab142b9c854ac16b9b99b3a0827e22237d93",
+  "prompts": {},
+  "humans": {
+    "h_2de9cc37cded86": {
+      "author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}

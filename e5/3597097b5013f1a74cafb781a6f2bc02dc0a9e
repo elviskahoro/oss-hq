@@ -1,0 +1,19 @@
+scripts/conductor-startup-sdk-self-test.sh
+  s_561923f1c7a4b7::t_cec444fa1b2b5b 159-160
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e53597097b5013f1a74cafb781a6f2bc02dc0a9e",
+  "prompts": {},
+  "sessions": {
+    "s_561923f1c7a4b7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7344c0df-0db6-4bc1-bfa1-235f9285b3d9",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}
