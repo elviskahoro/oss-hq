@@ -194,7 +194,7 @@ Closes #NNN
 <Required, never drop. One of: "clean after N fix rounds", "clean after N fix rounds; not rerun — lint/test-only fixes since the last clean run" (Step 5's delta test), "unavailable (reason)" or "findings remain (N)". `findings remain (N)` needs explicit user acceptance before publishing; `unavailable (reason)` does not, but must be stated here. List any findings the user accepted.>
 
 ## Checks
-<Required, never drop. Filled in after Step 13: "all green (gh pr checks <n>)" or the pending/failing checks and why. Never "none yet": watch until they report.>
+<Required, never drop. When every required check passes: "all green (gh pr checks <n>)". While Step 13 is still fixing failures you may say "failing: <check> — fix pushed" or similar, but never hand back the PR with only "pending — watching CI" while a required check is red. Never "none yet" right after push: retry until checks report.>
 
 ## Links
 - GitHub issue: #NNN (the tracker; a Linear ticket, if one supplied context, belongs linked from the GitHub issue — not here as the tracking link)
@@ -355,8 +355,28 @@ Threads from roborev and humans must not stay open once the issue they raise is 
 
 Always watch the checks yourself; never ask the user whether to run `gh pr checks --watch`, and never report "no checks yet" as a stopping point. Merging is never automatic, but getting the checks green is part of creating the PR — don't hand back a PR with red or pending CI and wait to be told to fix it. **Loop until every RWX pipeline passes**, and until `pullfrog-approval` passes: no stopping after one green run or one fix. After the PR is open, loop:
 
-1. Wait for checks with `gh pr checks <pr-number> --watch --fail-fast` (or poll `gh pr checks <pr-number>` every 30–60s if `--watch` is unavailable). Treat "no checks reported yet" right after pushing as pending and retry for a couple of minutes before concluding there are none.
-2. If an RWX pipeline fails (`rwx results`, `rwx logs`; see `skills/rwx/SKILL.md`, and export the token matching the repo owner first), fix the root cause, re-run it with `rwx run .rwx/<file>.yml --wait --fail-fast`, and repeat until it is green; push the fix. If `pullfrog-approval` fails, don't rerun it or hunt through logs: follow "Fixing `pullfrog-approval`" above, Steps A to G (fix every thread, push, resolve, and comment `@pullfrog` only if it isn't already running). A local commit does not count; an unpushed fix leaves the check failing. For any other failing check, read the failing logs (`gh run view <run-id> --log-failed`), reproduce locally where possible, fix the root cause, run the relevant local tests, commit, and push. The branch is now published: prefer follow-up commits, but amending or rebasing is fine when it gives a cleaner history; push rewrites with `--force-with-lease` without asking. Do **not** rerun `rwx run .rwx/roborev.yml --wait` merely because a check fix was pushed: rerun only when the delta since the last clean run changes structure or design (Step 5's delta test), not for linter/formatter or test-only fixes. When a rerun is needed and it fails or is missing, that is `unavailable (reason)`: proceed without asking, and disclose it.
+**Fail-fast watch (required).** After each push, use `gh pr checks <pr-number> --watch --fail-fast`. That flag stops as soon as any check reports `fail` — **do not** keep waiting for slower checks (pytest, integration, benchmarks, pullfrog) on a commit that already has a red required check (lint/trunk often fails in seconds; waiting out the full matrix wastes time and leaves red checks unfixed). If `--watch` is unavailable, poll `gh pr checks <pr-number>` every 30–60s but **stop polling and start fixing** the moment any required check is `fail`.
+
+Anti-patterns — never do these:
+
+- Long `sleep` loops (e.g. repeated `sleep 60`) while one or more checks are already red.
+- Updating the PR Checks section or finishing with only "pending — watching CI" while a **required** check is failing — fix first, then re-watch with fail-fast.
+
+**First failure → fix loop (required check order).** On the first failed required check (often `RWX: lint` / trunk-check before tests finish):
+
+1. Get logs: for RWX checks, take the run id from the check URL or `gh pr checks` output, then `rwx logs <run-id>` (or `rwx results <run-id>` and `rwx logs` for the failing task; see `skills/rwx/SKILL.md`; export the token matching the repo owner first). For Trunk lint, local `trunk check` on the changed files is fine when faster. For GitHub Actions checks, `gh run view <run-id> --log-failed`.
+2. Fix the root cause, commit, and push.
+3. Re-watch with `gh pr checks <pr-number> --watch --fail-fast`.
+
+Do not wait for pytest, integration, or other long jobs to finish on a commit that is already known bad on lint or another fast required check.
+
+**Cancel superseded runs (best-effort).** After pushing a fix, workflows still running on an older HEAD waste CI time. Canceling is optional; fail-fast plus fix is the hard requirement.
+
+- GitHub Actions: `gh run list --branch <branch> --limit 10`, then `gh run cancel <id>` for in-progress runs on commits that are no longer `HEAD` (only where repo policy allows).
+- RWX: `rwx runs list --branch <branch>`, then `rwx runs cancel <run-id>` for in-progress runs on superseded SHAs. RWX run definitions with `on-overflow: cancel-running` also drop stale runs when a new push starts.
+
+1. Fail-fast watch per above. Treat "no checks reported yet" right after pushing as pending and retry for a couple of minutes before concluding there are none.
+2. When any check fails, follow the **first failure → fix loop** above before waiting on remaining checks. If an RWX pipeline failed, you may re-run locally with `rwx run .rwx/<file>.yml --wait --fail-fast` on the matching pipeline before pushing when that is faster than another PR round-trip; push the fix either way. If `pullfrog-approval` fails, don't rerun it or hunt through logs: follow "Fixing `pullfrog-approval`" above, Steps A to G (fix every thread, push, resolve, and comment `@pullfrog` only if it isn't already running). A local commit does not count; an unpushed fix leaves the check failing. For any other failing check, reproduce locally where possible, fix the root cause, run the relevant local tests, commit, and push. The branch is now published: prefer follow-up commits, but amending or rebasing is fine when it gives a cleaner history; push rewrites with `--force-with-lease` without asking. Do **not** rerun `rwx run .rwx/roborev.yml --wait` merely because a check fix was pushed: rerun only when the delta since the last clean run changes structure or design (Step 5's delta test), not for linter/formatter or test-only fixes. When a rerun is needed and it fails or is missing, that is `unavailable (reason)`: proceed without asking, and disclose it.
 3. After each push, resolve the review threads your fix addressed (see "Resolve review comments you have addressed" above) and check for newly posted review comments; fix and resolve those too.
 4. Go back to step 1 with the new run.
 
