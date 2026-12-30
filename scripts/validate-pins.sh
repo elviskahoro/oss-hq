@@ -137,8 +137,8 @@ else
   fail "railway sha256" "expected >=3 valid platform hashes, got ${RAILWAY_N} (bad=${RAILWAY_BAD})"
 fi
 
-# 6d. HOOKDECK_PIN + its per-platform sha256s, and WRANGLER_PIN (npm, no hashes).
-for name in HOOKDECK_PIN WRANGLER_PIN; do
+# 6d. HOOKDECK_PIN + its per-platform sha256s, and WRANGLER_PIN/SIGGY_PIN (npm, no hashes).
+for name in HOOKDECK_PIN WRANGLER_PIN SIGGY_PIN; do
   value="$(sed -n "s/^${name}=\"\([^\"]*\)\".*/\1/p" "${STARTUP}")"
   if [[ "${value}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     pass "${name}" "exact pin ${value}"
