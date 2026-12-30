@@ -181,6 +181,7 @@ gh_token_fixture="${WORK}/gh-token-fixture"
 mkdir -p "${gh_token_fixture}"
 printf '[project]\nname = "gh-token-self-test"\ndependencies = ["gtm-sdk"]\n' >"${gh_token_fixture}/pyproject.toml"
 printf 'source = { git = "https://github.com/elviskahoro/gtm-sdk.git?branch=main#5ba99a147724fbea4bf9e4ea7899b4c8b023f88a" }\n' >"${gh_token_fixture}/uv.lock"
+# shellcheck disable=SC2016,SC2031  # inner bash program is single-quoted on purpose; PATH is scoped to this subshell
 if ! (
   cd "${gh_token_fixture}"
   env -u GTM_SDK_GITHUB_TOKEN GH_TOKEN="${mock_token}" PATH="${git_bin}:${PATH}" SDK_TEST_UV_ARGS="${git_env}" SDK_TEST_AUTH_OUTPUT="${git_auth}" bash -c 'source "$1"; record() { printf "%s | %s | %s\n" "$1" "$2" "$3"; }; log() { :; }; gtm_sdk_missing_token_message() { :; }; gtm_sdk_dependency_repair' _ "${function_file}"

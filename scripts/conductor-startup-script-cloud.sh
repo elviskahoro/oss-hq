@@ -1662,6 +1662,7 @@ gtm_sdk_dependency_repair() {
     fi
     local git_helper="${WORK}/gtm-sdk-credential-helper"
     gtm_sdk_write_credential_helper "${git_helper}"
+    # shellcheck disable=SC2030,SC2031  # credential env is scoped to this uv subshell on purpose
     if ! (
       unset GIT_TRACE GIT_TRACE_CURL GIT_CURL_VERBOSE GIT_TRACE_PACKET GIT_TRACE2 GIT_TRACE2_EVENT GIT_TRACE2_PERF
       export GTM_SDK_GITHUB_TOKEN="${sdk_token}"
@@ -1720,6 +1721,7 @@ gtm_sdk_dependency_repair() {
 
     # Rewrite GitHub SSH URLs for HTTPS auth without changing repository or
     # user configuration. These command-scoped values contain no credential.
+    # shellcheck disable=SC2030,SC2031  # credential env is scoped to this git subshell on purpose
     if ! (
       unset GIT_TRACE GIT_TRACE_CURL GIT_CURL_VERBOSE GIT_TRACE_PACKET GIT_TRACE2 GIT_TRACE2_EVENT GIT_TRACE2_PERF
       export GTM_SDK_GITHUB_TOKEN="${sdk_token}"
