@@ -57,7 +57,7 @@ Agents run CI on [RWX](https://www.rwx.com) before opening a PR. Full detail: [`
 This repo is registered with RWX through both GitHub and Entire, so each `on.cron` entry exists twice (`rwx crons list` shows two rows per key) and fires two runs per tick. The vault-locked `entire-agent` run only works from the Entire provider; the GitHub one fails with "vault ... is locked" (#292).
 
 - `rwx crons show` doesn't expose the provider and a run doesn't name its cron ID. To find the GitHub cron, pause one of the pair and check at the next tick which run disappeared (`rwx results <run> --format json | grep VcsProvider`). Resume and swap if the wrong one was paused.
-- Current state (2026-12-17): paused the GitHub rows, `entire-agent` `e0a434ec-f1f9-41d8-ac64-0452c08be76b` and `weekly-claims-report` `fc0e12d4-aa9c-4874-af4a-4deca30ebd39` (the latter by ID ordering, unverified), and `check-closed-issues` GitHub row `d792b4b1-1ffc-4c1f-bc82-ba8dbbaa57db` (2026-12-21: the 2026-12-18 pause of `779e5f0e-9eb0-4824-8c11-97eb42ba7e15` had paused the Entire row — verified via the Dec 19/20 runs' `VcsProvider: github` — so `779e5f0e` was resumed and the GitHub row paused instead). `scripts/check-closed-issues.py` also skips a Slack post identical to one in the last hour. Fix at the source by removing one provider registration in RWX org settings.
+- Current state (2026-12-17): paused the GitHub rows, `entire-agent` `e0a434ec-f1f9-41d8-ac64-0452c08be76b` and `weekly-claims-report` `fc0e12d4-aa9c-4874-af4a-4deca30ebd39` (the latter by ID ordering, unverified), and `check-closed-issues` GitHub row `d792b4b1-1ffc-4c1f-bc82-ba8dbbaa57db` (2026-12-21: the 2026-12-18 pause of `779e5f0e-9eb0-4824-8c11-97eb42ba7e15` had paused the Entire row — verified via the Dec 19/20 runs' `VcsProvider: github` — so `779e5f0e` was resumed and the GitHub row paused instead). Fix at the source by removing one provider registration in RWX org settings. (The `check-closed-issues` pipeline itself moved to the `ai` repo in SanhedrinTech/ai#339; its oss-hq cron rows are retired with that move.)
 
 ### PRs closed unmerged by the RWX bot
 
@@ -105,9 +105,7 @@ Repos should hold pointers, not copies: `install-conductor-prompts.py --pointers
 
 ### Issues to workspaces
 
-[`.rwx/dispatch-issues.yml`](.rwx/dispatch-issues.yml) (Dagger; secrets `GITHUB_ISSUES_TOKEN`, `CONDUCTOR_API_KEY`) lists open issues for given repos and opens a workspace per issue with the create-pr prompt via the Conductor API; dry-run unless `run=1`. See [`skills/issue-workspaces/SKILL.md`](skills/issue-workspaces/SKILL.md).
-
-"Dispatch a workspace for every open issue" means the GitHub pipeline above, not the Linear inbox (the Linear MSG team's Triage is emails, not coding tasks). Confirm the repo list first, dry-run, try `limit=1`, then fan out. Skips: `status::*`, `gas-city`, untrusted authors; `needs-human` is dispatched plan-first for this user (see the skill).
+Issue dispatch moved to the `ai` repo (SanhedrinTech/ai#339): `.rwx/dispatch-issues.yml` / `.rwx/issue-autostart.yml` there (`rwx run` it from `SanhedrinTech/ai`). "Dispatch a workspace for every open issue" means that GitHub pipeline, not the Linear inbox (the Linear MSG team's Triage is emails, not coding tasks). Confirm the repo list first, dry-run, try `limit=1`, then fan out. Skips: `status::*`, `gas-city`, untrusted authors; `needs-human` is dispatched plan-first for this user.
 
 ### Notification dispatch template
 
@@ -135,7 +133,7 @@ Forks stay current by rebase, never merge: each fork's `main` is `upstream/main`
 
 Two kinds are tracked with no list entry: issues we filed in repos we don't own, and the `Upstream: <url>` line of any open issue of ours labeled `status::blocked-external`. So when one of our issues waits on an upstream one, add that line to its body and add the label (gh-dash then hides it).
 
-Otherwise, "track this issue" (an issue in another repo we're waiting on) means: add it to the watchlist [`watched-issues.json`](watched-issues.json) as `{ "repo", "number", "why" }`. The `check-closed-issues` cron ([`.rwx/check-closed-issues.yml`](.rwx/check-closed-issues.yml)) fails when a watched item closes, and RWX notifies (see [`skills/rwx/SKILL.md`](skills/rwx/SKILL.md)). Do **not** open a tracking issue in this repo or use claim labels for this. Past mistake: an agent opened a redundant tracking issue (#189) because the instructions didn't say this. Filing the upstream issue itself is separate and only on request. Check the script with `python3 scripts/check-closed-issues.py watched-issues.json 2099-01-01T00:00:00Z`.
+Otherwise, "track this issue" (an issue in another repo we're waiting on) means: add it to the watchlist `watched-issues.json` in the `ai` repo (SanhedrinTech/ai#339 moved issue tracking there) as `{ "repo", "number", "why" }`. Its `check-closed-issues` cron fails when a watched item closes, and RWX notifies. Do **not** open a tracking issue in this repo or use claim labels for this. Past mistake: an agent opened a redundant tracking issue (#189) because the instructions didn't say this. Filing the upstream issue itself is separate and only on request.
 
 ### Reporting to Linear
 

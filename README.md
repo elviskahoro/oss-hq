@@ -181,7 +181,7 @@ read too.
 | Configure Pullfrog reviews | [`pullfrog-kilo-setup`](skills/pullfrog-kilo-setup/SKILL.md) |
 | Log in to Entire from a workspace | [`entire-device-login`](skills/entire-device-login/SKILL.md) |
 | Capture Claude sessions in Paper Compute | [`paper-compute-sandbox`](skills/paper-compute-sandbox/SKILL.md) |
-| Fan open issues out to Conductor workspaces | [`issue-workspaces`](skills/issue-workspaces/SKILL.md) |
+| Fan open issues out to Conductor workspaces | `SanhedrinTech/ai` (`.rwx/dispatch-issues.yml`, moved there in SanhedrinTech/ai#339) |
 | Re-run the Flox experiments | [`flox-sandbox-harness`](skills/flox-sandbox-harness/SKILL.md) |
 | Publish or consume private Flox packages | [`floxhub-auth`](skills/floxhub-auth/SKILL.md) |
 | Authenticate the RWX CLI, or validate a change on RWX CI before opening a PR | [`rwx`](skills/rwx/SKILL.md) (summary in [`AGENTS.md`](AGENTS.md)) |

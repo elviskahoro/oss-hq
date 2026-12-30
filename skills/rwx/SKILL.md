@@ -303,14 +303,13 @@ The article gives no config snippets. For `.rwx/` run definitions use `rwx docs 
 
 ## Tool caches
 
-Docs: `rwx docs pull /tool-caches`. A top-level `tool-cache: {vault: <repo>-main}` plus `tool-cache: <file>-<task>` on a task restores the previous run's filesystem on a content-cache miss (uv/npm/go caches, trunk, bazel). Names are unique per vault. Use a **locked** vault permitted only for `main` so PR runs read but never write. Caches expire after 48h; evict with `rwx vaults tool-caches evict`. Vault audit (2026-12): in use in gtm-sdk, cmu-database-group-lectures, reflex-ag-grid, xy, zotero, tui, and here (`oss-hq-main`: test-prompts, dispatch-issues). Locked vaults not yet used for caches: buridan-ui(-trunk), sdk-python-attio(-trunk), sdk-python-linear(-trunk), hermes-main, native. tui-goldens uses unlocked `default`; move it to a locked vault.
+Docs: `rwx docs pull /tool-caches`. A top-level `tool-cache: {vault: <repo>-main}` plus `tool-cache: <file>-<task>` on a task restores the previous run's filesystem on a content-cache miss (uv/npm/go caches, trunk, bazel). Names are unique per vault. Use a **locked** vault permitted only for `main` so PR runs read but never write. Caches expire after 48h; evict with `rwx vaults tool-caches evict`. Vault audit (2026-12): in use in gtm-sdk, cmu-database-group-lectures, reflex-ag-grid, xy, zotero, tui, and here (`oss-hq-main`: test-prompts). Locked vaults not yet used for caches: buridan-ui(-trunk), sdk-python-attio(-trunk), sdk-python-linear(-trunk), hermes-main, native. tui-goldens uses unlocked `default`; move it to a locked vault.
 
 ## Failed-cron Slack notification
 
-`.rwx/check-closed-issues.yml` runs on a cron; failures are surfaced through an RWX **Run result** notification, not by polling.
+Cron runs fail loudly via an RWX **Run result** notification, not by polling.
 
 - Configure in the RWX UI: Organization settings → Notifications. Requires the RWX Slack app installed.
-- Settings: event **Run failed**, definition path `.rwx/check-closed-issues.yml`, trigger **Cron** only, destination a Slack channel (human step; cannot be done from the CLI).
-- Verify: with a watched issue closed, `rwx run .rwx/check-closed-issues.yml --wait` should fail and post to the channel.
+- Settings: event **Run failed**, definition path set per pipeline, trigger **Cron** only, destination a Slack channel (human step; cannot be done from the CLI).
 
-To track an upstream issue, add it to `watched-issues.json` (see [Tracking upstream issues](../../AGENTS.md#tracking-upstream-issues)); don't open a tracking issue in this repo.
+To track an upstream issue, add it to `watched-issues.json` in the `ai` repo (see [Tracking upstream issues](../../AGENTS.md#tracking-upstream-issues)); don't open a tracking issue in this repo.

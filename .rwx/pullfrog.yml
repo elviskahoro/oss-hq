@@ -68,7 +68,6 @@ tasks:
       github-token: ${{ vaults['code-review'].github-apps.rwx-automation-elviskahoro.token }}
       patterns: |
         **
-        !watched-issues.json
 
   - key: pullfrog
     use: code
