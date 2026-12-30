@@ -132,7 +132,21 @@ done
 [[ "${rule}" == https://github.com/elviskahoro/gtm-sdk ]] || exit 94
 printf 'protocol=https\nhost=github.com\npath=elviskahoro/gtm-sdk.git\n\n' | "${helper}" get >"${SDK_TEST_AUTH_OUTPUT}"
 FAKE_GIT_UV
-chmod 700 "${git_bin}/uv"
+cat >"${git_bin}/gh" <<'FAKE_GH'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "${1:-}" == auth ]]; then
+  case "${2:-}" in
+  status)
+    [[ -n "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ]] || exit 1
+    exit 0
+    ;;
+  token) exit 1 ;;
+  esac
+fi
+exit 1
+FAKE_GH
+chmod 700 "${git_bin}/uv" "${git_bin}/gh"
 if ! (
   cd "${git_fixture}"
   # shellcheck disable=SC2031  # PATH here is the parent value on purpose
@@ -167,6 +181,7 @@ gh_token_fixture="${WORK}/gh-token-fixture"
 mkdir -p "${gh_token_fixture}"
 printf '[project]\nname = "gh-token-self-test"\ndependencies = ["gtm-sdk"]\n' >"${gh_token_fixture}/pyproject.toml"
 printf 'source = { git = "https://github.com/elviskahoro/gtm-sdk.git?branch=main#5ba99a147724fbea4bf9e4ea7899b4c8b023f88a" }\n' >"${gh_token_fixture}/uv.lock"
+# shellcheck disable=SC2016,SC2031  # inner bash program is single-quoted on purpose; PATH is scoped to this subshell
 if ! (
   cd "${gh_token_fixture}"
   env -u GTM_SDK_GITHUB_TOKEN GH_TOKEN="${mock_token}" PATH="${git_bin}:${PATH}" SDK_TEST_UV_ARGS="${git_env}" SDK_TEST_AUTH_OUTPUT="${git_auth}" bash -c 'source "$1"; record() { printf "%s | %s | %s\n" "$1" "$2" "$3"; }; log() { :; }; gtm_sdk_missing_token_message() { :; }; gtm_sdk_dependency_repair' _ "${function_file}"

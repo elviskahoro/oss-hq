@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2312  # $(...) in assignments and rows: stage failures surface through the stages' own || returns and the summary, not by killing the script mid-row
 # The single Conductor workspace startup script: the sandbox CLIs agents
-# call directly (rwx + auth, infisical, resend, railway, hookdeck, sentry-cli, gh, wrangler, entire, beacon, uv) plus Python 3.13 and the dnf base tools (jq, ripgrep, git-lfs).
+# call directly (rwx + auth, infisical, resend, railway, hookdeck, sentry-cli, gh, wrangler, siggy, entire, beacon, uv) plus Python 3.13 and the dnf base tools (jq, ripgrep, git-lfs).
 # Code-dev tooling (roborev, pytest, reflex, ruff, pyright, pyrefly, trunk)
 # is NOT installed here; it runs as RWX tasks (issue #185, see
 # skills/conductor-startup-script).
@@ -19,7 +19,7 @@
 #      the locked project references gtm-sdk/cli; no consumer path is assumed.
 #
 # Also: gtm-linear/gtm-attio (uv pip) after uv.
-# Stages: rwx (pinned, checksum-verified) -> infisical -> resend -> railway -> hookdeck -> sentry-cli -> hotdata -> gh (pinned, checksum-verified) -> wrangler (npm) -> entire
+# Stages: rwx (pinned, checksum-verified) -> infisical -> resend -> railway -> hookdeck -> sentry-cli -> hotdata -> gh (pinned, checksum-verified) -> wrangler (npm) -> siggy (npm) -> entire
 # (with git-remote-entire, which git needs on PATH for entire:// remotes) ->
 # python3.13 installed ALONGSIDE 3.9 via dnf on AL2023 (SKIP elsewhere) ->
 # uv (pinned, checksum-verified) -> oz (pinned oz-stable .deb, unpacked without
@@ -27,7 +27,7 @@
 # recovery -> rwx auth (token validated BEFORE it is persisted, so a bad token
 # never overwrites a good one).
 #
-# Pins: RWX_PIN/INFISICAL_PIN/RESEND_PIN/RAILWAY_PIN/HOOKDECK_PIN/SENTRY_CLI_PIN/HOTDATA_PIN/GH_PIN/WRANGLER_PIN/ENTIRE_PIN (fallback only)/OZ_PIN/UV_PIN and every sha256
+# Pins: RWX_PIN/INFISICAL_PIN/RESEND_PIN/RAILWAY_PIN/HOOKDECK_PIN/SENTRY_CLI_PIN/HOTDATA_PIN/GH_PIN/WRANGLER_PIN/SIGGY_PIN/ENTIRE_PIN (fallback only)/OZ_PIN/UV_PIN and every sha256
 # are the single in-repo home of those constants; scripts/validate-pins.sh
 # checks them (uv is also cross-checked against envs/prebuilt and
 # envs/floxhub-provision). Bump: new pin + sha256s from the release's
@@ -919,6 +919,38 @@ wrangler_install() {
   record PASS wrangler "v${WRANGLER_PIN} (${prefix}/bin/wrangler)"
 }
 
+# --- siggy (Statsig CLI) ------------------------------------------------------
+# Exact-version npm install (@statsig/siggy). Needs npm and Node >= 22.12 like
+# wrangler; without them the stage WARNs. Bump runbook: `npm view @statsig/siggy version`.
+SIGGY_PIN="0.0.4"
+
+siggy_install() {
+  if command -v siggy >/dev/null 2>&1; then
+    record PASS siggy "reused $(command -v siggy)"
+    return 0
+  fi
+  if ! command -v npm >/dev/null 2>&1 || ! node -e 'const [a, b] = process.versions.node.split(".").map(Number); process.exit(a > 22 || (a === 22 && b >= 12) ? 0 : 1)' 2>/dev/null; then
+    record WARN siggy "not installed: needs npm and Node >= 22.12"
+    return 0
+  fi
+  local sudo_cmd prefix="/usr/local"
+  if ! sudo_cmd="$(priv_cmd)"; then
+    sudo_cmd=""
+    prefix="${HOME}/.local"
+  fi
+  if ! ${sudo_cmd} env "PATH=${PATH}" npm install --global --prefix "${prefix}" "@statsig/siggy@${SIGGY_PIN}"; then
+    log "error: npm install @statsig/siggy@${SIGGY_PIN} failed"
+    return 1
+  fi
+  note_placement "${prefix}/bin/siggy"
+  hash -r 2>/dev/null || true
+  if ! siggy --help >/dev/null 2>&1; then
+    log "error: installed siggy failed its help check"
+    return 1
+  fi
+  record PASS siggy "v${SIGGY_PIN} (${prefix}/bin/siggy)"
+}
+
 # --- oz (Warp's agent CLI) ----------------------------------------------------
 # Pinned oz-stable .deb from releases.warp.dev (the versioned pool behind
 # Warp's apt repo; its Packages index publishes the sha256s below), fail-closed
@@ -1541,7 +1573,7 @@ gtm_sdk_resolve_github_token() {
   fi
   if command -v gh >/dev/null 2>&1; then
     local t=""
-    t="$(GH_TOKEN= GITHUB_TOKEN= gh auth token 2>/dev/null || true)"
+    t="$(env -u GH_TOKEN -u GITHUB_TOKEN gh auth token 2>/dev/null || true)"
     if [[ -n "${t}" ]]; then
       printf '%s' "${t}"
       return 0
@@ -1630,6 +1662,7 @@ gtm_sdk_dependency_repair() {
     fi
     local git_helper="${WORK}/gtm-sdk-credential-helper"
     gtm_sdk_write_credential_helper "${git_helper}"
+    # shellcheck disable=SC2030,SC2031  # credential env is scoped to this uv subshell on purpose
     if ! (
       unset GIT_TRACE GIT_TRACE_CURL GIT_CURL_VERBOSE GIT_TRACE_PACKET GIT_TRACE2 GIT_TRACE2_EVENT GIT_TRACE2_PERF
       export GTM_SDK_GITHUB_TOKEN="${sdk_token}"
@@ -1688,6 +1721,7 @@ gtm_sdk_dependency_repair() {
 
     # Rewrite GitHub SSH URLs for HTTPS auth without changing repository or
     # user configuration. These command-scoped values contain no credential.
+    # shellcheck disable=SC2030,SC2031  # credential env is scoped to this git subshell on purpose
     if ! (
       unset GIT_TRACE GIT_TRACE_CURL GIT_CURL_VERBOSE GIT_TRACE_PACKET GIT_TRACE2 GIT_TRACE2_EVENT GIT_TRACE2_PERF
       export GTM_SDK_GITHUB_TOKEN="${sdk_token}"
@@ -1805,6 +1839,7 @@ if gh_install; then :; else record FAIL gh "provisioning failed — see messages
 gh_auth
 if base_tools_stage; then :; else record FAIL base-tools "provisioning failed — see messages above"; FAILED=1; fi
 if wrangler_install; then :; else record FAIL wrangler "provisioning failed — see messages above"; FAILED=1; fi
+if siggy_install; then :; else record FAIL siggy "provisioning failed — see messages above"; FAILED=1; fi
 # entire: operator-driven `entire enable` is never run here (a per-repo decision); entire_auth below only logs in.
 if entire_install; then :; else record FAIL entire "provisioning failed — see messages above"; FAILED=1; fi
 entire_auth

@@ -17,7 +17,7 @@
 #     ensure_archive_tools (dnf-installs tar/gzip as non-root via sudo); RUN 2
 #     covers its already-present short-circuit
 #   - RUN 1: fresh run, no RWX_ACCESS_TOKEN: rwx, infisical, resend, railway, hookdeck, sentry-cli,
-#     gh, wrangler, entire (+ git-remote-entire), uv and python3.13 resolve under /usr/local/bin at
+#     gh, wrangler, siggy, entire (+ git-remote-entire), uv and python3.13 resolve under /usr/local/bin at
 #     their pins (jq/rg/git-lfs via the dnf base-tools stage; gh stays unauthenticated),
 #     /usr/bin/python3 stays 3.9, dnf still works, the no-token WARN
 #     row is present, and there are no FAIL rows. Dropped stages (roborev, pi,
@@ -89,7 +89,7 @@ echo "env-python3 consumers in /usr/bin /usr/sbin: ${ENV_PY3_CONSUMERS:-none}"
 echo "=== RUN 1: fresh startup run (login shell of non-root sandbox-user, no token) ==="
 # The self-test builds a git fixture; the bare AL2023 image has no git.
 dnf install -y git >/dev/null
-# wrangler needs an existing Node >= 22.12; the real sandbox class ships one.
+# wrangler and siggy need an existing Node >= 22.12; the real sandbox class ships one.
 dnf install -y nodejs24 nodejs24-npm >/dev/null
 command -v node >/dev/null 2>&1 || ln -s /usr/bin/node-24 /usr/local/bin/node
 command -v npm >/dev/null 2>&1 || ln -s /usr/bin/npm-24 /usr/local/bin/npm
@@ -104,7 +104,7 @@ case "${RUN1_OUTPUT}" in
 *" | FAIL |"*) fail "fresh run recorded FAIL row(s)" ;;
 esac
 case "${RUN1_OUTPUT}" in *"RWX_ACCESS_TOKEN not set"*) ;; *) fail "fresh run missing the no-token WARN row" ;; esac
-for stage in rwx infisical resend railway hookdeck sentry-cli hotdata gh base-tools wrangler entire oz python3.13 uv; do
+for stage in rwx infisical resend railway hookdeck sentry-cli hotdata gh base-tools wrangler siggy entire oz python3.13 uv; do
   case "${RUN1_OUTPUT}" in *" ${stage} | PASS |"*) ;; *) fail "fresh run missing a PASS row for ${stage}" ;; esac
 done
 for gone in roborev pi pytools python3.11; do
@@ -164,6 +164,10 @@ su - sandbox-user -c "
   at_local_bin wrangler
   out=\"\$(wrangler --version 2>&1)\" || true
   printf '%s' \"\${out}\" | grep -q \"\$(pin WRANGLER_PIN)\" || fail \"wrangler does not report the pin: \${out}\"
+
+  at_local_bin siggy
+  siggy --help >/dev/null 2>&1 || fail \"siggy --help failed\"
+  npm list -g --prefix /usr/local \"@statsig/siggy@\$(pin SIGGY_PIN)\" >/dev/null 2>&1 || fail \"siggy npm package is not pinned to SIGGY_PIN\"
 
   at_local_bin entire
   out=\"\$(entire version 2>&1)\" || true

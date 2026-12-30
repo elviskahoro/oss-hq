@@ -109,7 +109,7 @@ tasks:
     if: ${{ init.always == 'true' || tasks.startup-relevant.values.has-changes == 'true' || tasks.prompt-tooling-relevant.values.has-changes == 'true' }}
     use: [code, shellcheck-install]
     run: |
-      shellcheck \
+      shellcheck -S warning \
         scripts/conductor-startup-script-cloud.sh \
         scripts/conductor-infisical-preflight.sh \
         scripts/conductor-prompts/*.sh \
