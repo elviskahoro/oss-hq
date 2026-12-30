@@ -1573,7 +1573,7 @@ gtm_sdk_resolve_github_token() {
   fi
   if command -v gh >/dev/null 2>&1; then
     local t=""
-    t="$(GH_TOKEN= GITHUB_TOKEN= gh auth token 2>/dev/null || true)"
+    t="$(env -u GH_TOKEN -u GITHUB_TOKEN gh auth token 2>/dev/null || true)"
     if [[ -n "${t}" ]]; then
       printf '%s' "${t}"
       return 0

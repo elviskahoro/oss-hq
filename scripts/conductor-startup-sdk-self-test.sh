@@ -132,7 +132,21 @@ done
 [[ "${rule}" == https://github.com/elviskahoro/gtm-sdk ]] || exit 94
 printf 'protocol=https\nhost=github.com\npath=elviskahoro/gtm-sdk.git\n\n' | "${helper}" get >"${SDK_TEST_AUTH_OUTPUT}"
 FAKE_GIT_UV
-chmod 700 "${git_bin}/uv"
+cat >"${git_bin}/gh" <<'FAKE_GH'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "${1:-}" == auth ]]; then
+  case "${2:-}" in
+  status)
+    [[ -n "${GH_TOKEN:-}${GITHUB_TOKEN:-}" ]] || exit 1
+    exit 0
+    ;;
+  token) exit 1 ;;
+  esac
+fi
+exit 1
+FAKE_GH
+chmod 700 "${git_bin}/uv" "${git_bin}/gh"
 if ! (
   cd "${git_fixture}"
   # shellcheck disable=SC2031  # PATH here is the parent value on purpose
