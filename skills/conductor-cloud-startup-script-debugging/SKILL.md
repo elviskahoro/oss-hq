@@ -1,6 +1,6 @@
 ---
 name: conductor-cloud-startup-script-debugging
-description: Use when a Conductor cloud snapshot/computer build fails with "Couldn't start the snapshot build ... not authorized (HTTP 403 Forbidden)", when a startup/install script builds when empty but not when pasted, or when debugging scripts/conductor-startup-script-cloud.sh on Conductor cloud (Vercel-sandbox-class AL2023 microVMs).
+description: Use when a Conductor cloud snapshot/computer build fails with "Couldn't start the snapshot build ... not authorized (HTTP 403 Forbidden)", with "Stream ended before command finished" during "Running the snapshot config script", when a startup/install script builds when empty but not when pasted, or when debugging scripts/conductor-startup-script-cloud.sh on Conductor cloud (Vercel-sandbox-class AL2023 microVMs).
 ---
 
 # Conductor Cloud Startup Script Debugging
@@ -42,6 +42,19 @@ The filter looks like a command-substitution / injection matcher, so it fires on
    - **Ask Conductor** to export `GIT_LFS_SKIP_SMUDGE=1` (or equivalent) for Cloud Computer repository clones so pointer checkouts succeed when blobs are optional; org-level env vars today are applied after clone per the docs above.
 
    After a pointer checkout, agents can run `git lfs pull` inside that repo when they truly need the blobs and quota allows.
+5. **`Stream ended before command finished` after repo clones and/or during "Running the snapshot config script":** usually **not** a bash exit from your install script. Conductor drives Cloud Computer snapshot builds through Vercel Sandbox `exec` with `wait: true`, which keeps an ndjson stream open until the remote command finishes. That transport can drop on **multi-minute** work (many repo clones plus a full `scripts/conductor-startup-script-cloud.sh` paste) while the VM may still be running the script. The client then throws `ConnectionError("Stream ended before command finished")` even when provisioning eventually succeeds.
+
+   How to tell transport casualty from a real script failure:
+
+   - **Transport casualty:** Mac build UI shows the stream error, but a workspace created from that snapshot reaches `ready`, or `~/.conductor-setup.log` on the VM ends with `=== setup finished … ===` and the startup summary table. Re-run the build or open a workspace from the snapshot before rewriting the script.
+   - **Real script failure:** build logs show `snapshot config script exited with code N` (non-zero), and the setup log stops mid-stage with no final summary.
+
+   Repo-side mitigations (reduce how long the build holds one stream, not a guarantee):
+
+   - Paste the **tiny bootstrap** from [Fallback if text filtering can't be avoided](#fallback-if-text-filtering-can-t-be-avoided) so the long script runs from an already-cloned `oss-hq` tree instead of living entirely in the serialized install field.
+   - Trim the Cloud computer repository list to repos sandboxes actually need; each extra clone extends build time before the install script even starts.
+
+   Platform fix (Conductor / Vercel): run snapshot config detached (`nohup` + short polling execs) instead of one long `wait: true` stream — same pattern as [vercel/next.js#96773](https://github.com/vercel/next.js/pull/96773). Escalate to Conductor support with the build ID when the UI fails but you cannot confirm whether the snapshot updated.
 
 ## How a build works (Conductor docs)
 
@@ -92,6 +105,7 @@ Untested end to end: the repo directory name and a non-git-worktree warning are 
 
 ## Common mistakes
 
+- Treating `Stream ended before command finished` as a syntax or 403 problem and bisecting the install script. Check whether the workspace or `~/.conductor-setup.log` actually failed first (diagnosis case 5).
 - Concluding "auth problem" because the word says "not authorized". Check the empty-script control first.
 - Testing only a full-file paste after each guess. Bisect with small probes.
 - Assuming size: a 40 KB clean prefix and a 15 KB slice behaved oppositely.
