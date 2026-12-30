@@ -1,0 +1,23 @@
+.rwx/stale-claim-sweeper.yml
+  s_f86bf20fed652b::t_5bdb10caf13046 3,14
+ci/stale_claim_sweeper.py
+  s_f86bf20fed652b::t_d1aa4ca8321049 9-10,33,46,74-75,135
+tests/test_stale_claim_sweeper.py
+  s_f86bf20fed652b::t_8f9a866a3e4213 37,104-109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "41d1cadae52b2b58a377f050d854fd8bb95849a1",
+  "prompts": {},
+  "sessions": {
+    "s_f86bf20fed652b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d03fdb90-17ab-4b04-b82d-0b2a9cb31cd5",
+        "model": "claude-sonnet-5-5"
+      },
+      "human_author": "elvis kahoro <github@elvis.ai>"
+    }
+  }
+}
