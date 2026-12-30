@@ -122,7 +122,7 @@ tasks:
     if: ${{ init.always == 'true' || tasks.startup-relevant.values.has-changes == 'true' }}
     use: code
     docker: true
-    timeout: 20m
+    timeout: 30m
     run: |
       docker run --platform linux/amd64 --rm \
         -v "$PWD":/src:ro -w /src \
