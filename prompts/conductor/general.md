@@ -107,7 +107,7 @@ Getting an open PR green is part of the job, not a favor to be asked for. At the
 - Reference code as `path/to/file.py:123` so it's clickable.
 - For multi-step work, give a brief final summary: what changed and why, how it was verified, what's left or deferred (with issue links).
 - Surface decisions and risks the user should weigh in on. Don't bury them, and don't ask about things with an obvious default.
-- **Never suggest merging, by any method, unless every check is confirmed passing.** Unchecked, pending, or failing checks mean no merge suggestion.
+- **Never suggest merging, by any method, unless every check is confirmed passing and `pr-context` reports `mergeable=MERGEABLE` on the current HEAD.** Unchecked, pending, or failing checks — or a `CONFLICTING`/`UNKNOWN` mergeable state — mean no merge suggestion; resolve conflicts before watching checks at all.
 - Plain, specific language. No filler, hype, or boilerplate ("This PR makes some improvements to ...").
 
 ## Prompt helpers

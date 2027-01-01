@@ -371,6 +371,8 @@ Rebasing a branch that is already on a remote would rewrite published history an
 
 Run `git fetch origin` (stop if it fails), then `git rebase origin/<confirmed-base>` for an unpublished branch, or `git merge origin/<confirmed-base>` for a published branch that needs a base update.
 
+**Pre-push conflict probe (required even when no base update above is needed).** A published branch that skips this step's merge/rebase is exactly how a conflict survives until Step 13 — after CI has burned minutes on a HEAD GitHub cannot merge. Before Step 11, run the read-only probe `git merge-tree --write-tree --name-only origin/<confirmed-base> HEAD`: exit 0 means the branch merges cleanly into the current base; exit 1 names the conflicted files — stop, resolve them per `resolve-merge-conflicts.md`, and only then push. The probe writes no files and changes no history. If the installed git lacks `merge-tree --write-tree` (usage error), fall back to the rebase/merge above on this branch instead of skipping the check.
+
 - If the rebase or merge is clean and replays the already-reviewed diff unchanged, proceed to Step 11 without a rerun (Step 5's delta test). If it hits conflicts, **stop and surface them to the user.** Resolve them (or have the user resolve them), then rerun `rwx run .rwx/roborev.yml --wait` so the review reflects the updated history. Never skip or abandon conflicting changes silently.
 - If no base update is needed, proceed to Step 11.
 
@@ -468,11 +470,26 @@ Threads from roborev and humans must not stay open once the issue they raise is 
 
 Always watch the checks yourself; never ask the user whether to run `gh pr checks --watch`, and never report "no checks yet" as a stopping point. Merging is never automatic, but getting the checks green is part of creating the PR — don't hand back a PR with red or pending CI and wait to be told to fix it. **Loop until every required check passes** (lint/trunk, tests, integration, every RWX pipeline); only then, with required checks green on that HEAD, loop on `pullfrog-approval` and any review threads. Roborev-clean or `pullfrog-approval`-green never ends this loop, never counts as "checks pass", and never justifies a handoff or merge suggestion while a required check is failing or pending — if the review checks are green and a required check is not, the PR is not done and the required check is the next fix. No stopping after one green run or one fix. After the PR is open, loop:
 
-**Fail-fast watch (required).** After each push, use `gh pr checks <pr-number> --watch --fail-fast`. That flag stops as soon as any check reports `fail` — **do not** keep waiting for slower checks (pytest, integration, benchmarks, pullfrog) on a commit that already has a red required check (lint/trunk often fails in seconds; waiting out the full matrix wastes time and leaves red checks unfixed). If `--watch` is unavailable, poll `gh pr checks <pr-number>` every 30–60s but **stop polling and start fixing** the moment any required check is `fail`.
+**Conflicts outrank checks — check `mergeable` before watching (required).** After creating/updating the PR and after every push, gate the watch on mergeability:
+
+```bash
+gh pr view <pr-number> --json mergeable,mergeStateStatus,headRefOid
+```
+
+Poll it every few seconds until `mergeable` is no longer `UNKNOWN` (GitHub is still computing it; `UNKNOWN` is neither clean nor conflicted — never treat it as "fine" and never watch on it indefinitely; cap the poll at ~2 minutes). Then:
+
+- `CONFLICTING` (`mergeStateStatus` usually `DIRTY`): **do not start or continue `--watch`.** Checks running on a HEAD GitHub cannot merge are wasted minutes, and a green run changes nothing. Stop watching, resolve per `resolve-merge-conflicts.md` (merge `origin/<confirmed-base>` into this published branch, run `conflict-check`, rerun roborev per Step 10), push, and re-run this gate on the new HEAD before watching.
+- `MERGEABLE`: start the fail-fast watch below. `mergeStateStatus` values like `BEHIND` or `BLOCKED` do not block watching — only `CONFLICTING` does.
+- Still `UNKNOWN` after ~2 minutes: watch, but re-run this check at every fail-fast exit and again before any handoff or merge suggestion.
+
+Re-run the gate after **every** push in the fix loop, and once more immediately before suggesting a merge — the base can move (and start conflicting) while a long CI run is still going.
+
+**Fail-fast watch (required).** After each push — and only once the mergeable gate above passes — use `gh pr checks <pr-number> --watch --fail-fast`. That flag stops as soon as any check reports `fail` — **do not** keep waiting for slower checks (pytest, integration, benchmarks, pullfrog) on a commit that already has a red required check (lint/trunk often fails in seconds; waiting out the full matrix wastes time and leaves red checks unfixed). If `--watch` is unavailable, poll `gh pr checks <pr-number>` every 30–60s but **stop polling and start fixing** the moment any required check is `fail`.
 
 Anti-patterns — never do these:
 
 - Long `sleep` loops (e.g. repeated `sleep 60`) while one or more checks are already red.
+- Starting or continuing `gh pr checks --watch` on a `CONFLICTING` PR — run the mergeable gate first (above); a conflicted HEAD gets resolved, not watched.
 - Updating the PR Checks section or finishing with only "pending — watching CI" while a **required** check is failing — fix first, then re-watch with fail-fast.
 
 **First failure → fix loop (required check order).** On the first failed required check (often `RWX: lint` / trunk-check before tests finish):
@@ -488,14 +505,14 @@ Do not wait for pytest, integration, or other long jobs to finish on a commit th
 - GitHub Actions: `gh run list --branch <branch> --limit 10`, then `gh run cancel <id>` for in-progress runs on commits that are no longer `HEAD` (only where repo policy allows).
 - RWX: `rwx runs list --branch <branch>`, then `rwx runs cancel <run-id>` for in-progress runs on superseded SHAs. RWX run definitions with `on-overflow: cancel-running` also drop stale runs when a new push starts.
 
-1. Fail-fast watch per above. Treat "no checks reported yet" right after pushing as pending and retry for a couple of minutes before concluding there are none.
+1. Mergeable gate, then fail-fast watch, per above. Treat "no checks reported yet" right after pushing as pending and retry for a couple of minutes before concluding there are none.
 2. When any **required** check fails, follow the **first failure → fix loop** above before waiting on remaining checks — and before touching `pullfrog-approval` or Roborev at all, whatever their state. If an RWX pipeline failed, you may re-run locally with `rwx run .rwx/<file>.yml --wait --fail-fast` on the matching pipeline before pushing when that is faster than another PR round-trip; push the fix either way. Only when every required check passes on the current HEAD and `pullfrog-approval` alone still fails: don't rerun it or hunt through logs; follow "Fixing `pullfrog-approval`" above, Steps A to G (fix every thread, push, resolve, and comment `@pullfrog` only if it isn't already running). A local commit does not count; an unpushed fix leaves the check failing. For any other failing check, reproduce locally where possible, fix the root cause, run the relevant local tests, commit, and push. The branch is now published: prefer follow-up commits, but amending or rebasing is fine when it gives a cleaner history; push rewrites with `--force-with-lease` without asking. Do **not** rerun `rwx run .rwx/roborev.yml --wait` merely because a check fix was pushed: rerun only when the delta since the last clean run changes structure or design (Step 5's delta test), not for linter/formatter or test-only fixes. When a rerun is needed and it fails or is missing, that is `unavailable (reason)`: proceed without asking, and disclose it.
 3. After each push, resolve the review threads your fix addressed (see "Resolve review comments you have addressed" above) and check for newly posted review comments; fix and resolve those too.
 4. Go back to step 1 with the new run.
 
 Repeat in this order until every required check passes and — only after that, on the same HEAD — `pullfrog-approval` passes and no addressed review thread remains unresolved. A required check going red on a later push sends you straight back to the required-check loop, ahead of any pullfrog or roborev work. Stop and ask the user only when blocked: the failure needs a product/architecture decision, is a flaky or infrastructure failure (never `pullfrog-approval`) unrelated to the change that two reruns (`gh run rerun <run-id> --failed`) don't clear, needs secrets or permissions you lack, or the same check still fails after three distinct fix attempts. Report what you tried in that case.
 
-Suggest a merge only when every required check is confirmed passing (`gh pr checks` shows all required green, with none pending, unchecked, or failing) and no addressed review thread remains open. Roborev-clean and `pullfrog-approval`-green alone never meet this bar while a required check is red or pending — list that required check as the blocker instead. Otherwise omit any merge suggestion and list what is pending, failing, or unverified. When it is confirmed, suggest merging with the GitHub CLI and wait for the user to say yes:
+Suggest a merge only when the mergeable gate still reports `MERGEABLE` on the current HEAD, every required check is confirmed passing (`gh pr checks` shows all required green, with none pending, unchecked, or failing) and no addressed review thread remains open. Roborev-clean and `pullfrog-approval`-green alone never meet this bar while a required check is red or pending — list that required check as the blocker instead. Otherwise omit any merge suggestion and list what is pending, failing, or unverified. When it is confirmed, suggest merging with the GitHub CLI and wait for the user to say yes:
 
 ```bash
 gh pr merge <pr-number> --squash
@@ -710,7 +727,9 @@ The "Fix errors" button fires when something is red: failing CI checks, a failin
 
 PR and base metadata are context, not prerequisites for fixing local or user-provided errors. Report unavailable metadata and continue. A closed or merged PR does not block this workflow; use its base only for context and do not treat its checks as active failures.
 
-Run `git status`, `git branch --show-current`, and helper `pr-context` as one parallel batch. `pr-context` refreshes `origin`, then prints the base for context, the branch log, a `PR context:` line, and `gh pr checks` output when a PR is open. It never blocks local fixes.
+Run `git status`, `git branch --show-current`, and helper `pr-context` as one parallel batch. `pr-context` refreshes `origin`, then prints the base for context, the branch log, a `PR context:` line (including `mergeable`/`merge_state`), and `gh pr checks` output when a PR is open. It never blocks local fixes.
+
+- **Merge conflicts outrank checks.** If `pr-context` prints a `MERGE CONFLICT:` line (`mergeable=CONFLICTING`), stop — do not fix or wait on CI checks on a HEAD GitHub cannot merge. Follow `resolve-merge-conflicts.md` instead: merge/rebase the base, resolve, push, then return here. (`mergeable=UNKNOWN` just means GitHub is still computing; re-check `gh pr view --json mergeable,mergeStateStatus` in a few seconds rather than assuming clean.)
 
 - Uncommitted changes you didn't make: leave them alone. Don't stash, reset, or discard them. Fold them in only if they are clearly part of the failure.
 - If the branch has a PR, its failing checks are the primary error list. If there is no PR, the errors come from the user's message, the workspace error output, or a local run of the repo's build/test/lint commands.
@@ -1015,7 +1034,7 @@ Getting an open PR green is part of the job, not a favor to be asked for. At the
 - Reference code as `path/to/file.py:123` so it's clickable.
 - For multi-step work, give a brief final summary: what changed and why, how it was verified, what's left or deferred (with issue links).
 - Surface decisions and risks the user should weigh in on. Don't bury them, and don't ask about things with an obvious default.
-- **Never suggest merging, by any method, unless every check is confirmed passing.** Unchecked, pending, or failing checks mean no merge suggestion.
+- **Never suggest merging, by any method, unless every check is confirmed passing and `pr-context` reports `mergeable=MERGEABLE` on the current HEAD.** Unchecked, pending, or failing checks — or a `CONFLICTING`/`UNKNOWN` mergeable state — mean no merge suggestion; resolve conflicts before watching checks at all.
 - Plain, specific language. No filler, hype, or boilerplate ("This PR makes some improvements to ...").
 
 ## Prompt helpers
