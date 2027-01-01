@@ -1,6 +1,6 @@
 # Issues filed to hotdata-dev
 
-Filed by @elviskahoro. Open ones are in [`watched-issues.json`](../watched-issues.json); ClickStack mirrors are in elviskahoro/ClickStack.
+Filed by @elviskahoro. Open ones are in [`watched-issues.json`](https://github.com/elviskahoro/confingy/blob/main/watched-issues.json) (elviskahoro/confingy); ClickStack mirrors are in elviskahoro/ClickStack.
 
 | Repo | # | State | Title | ClickStack mirror |
 |---|---|---|---|---|

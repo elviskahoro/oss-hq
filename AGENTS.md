@@ -133,7 +133,7 @@ Forks stay current by rebase, never merge: each fork's `main` is `upstream/main`
 
 Two kinds are tracked with no list entry: issues we filed in repos we don't own, and the `Upstream: <url>` line of any open issue of ours labeled `status::blocked-external`. So when one of our issues waits on an upstream one, add that line to its body and add the label (gh-dash then hides it).
 
-Otherwise, "track this issue" (an issue in another repo we're waiting on) means: add it to the watchlist `watched-issues.json` in the `ai` repo (SanhedrinTech/ai#339 moved issue tracking there) as `{ "repo", "number", "why" }`. Its `check-closed-issues` cron fails when a watched item closes, and RWX notifies. Do **not** open a tracking issue in this repo or use claim labels for this. Past mistake: an agent opened a redundant tracking issue (#189) because the instructions didn't say this. Filing the upstream issue itself is separate and only on request.
+Otherwise, "track this issue" (an issue in another repo we're waiting on) means: add it to the watchlist [`watched-issues.json`](https://github.com/elviskahoro/confingy/blob/main/watched-issues.json) in [`elviskahoro/confingy`](https://github.com/elviskahoro/confingy) as `{ "repo", "number", "why" }`, then run `python3 scripts/normalize-watched-issues.py watched-issues.json --write` there (canonical sort). SanhedrinTech/ai's `check-closed-issues` cron (`.rwx/check-closed-issues.yml`) fetches that file and RWX notifies when a watched item closes. Do **not** open a tracking issue in this repo or use claim labels for this. Past mistake: an agent opened a redundant tracking issue (#189) because the instructions didn't say this. Filing the upstream issue itself is separate and only on request.
 
 ### Reporting to Linear
 

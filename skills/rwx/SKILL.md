@@ -312,4 +312,4 @@ Cron runs fail loudly via an RWX **Run result** notification, not by polling.
 - Configure in the RWX UI: Organization settings → Notifications. Requires the RWX Slack app installed.
 - Settings: event **Run failed**, definition path set per pipeline, trigger **Cron** only, destination a Slack channel (human step; cannot be done from the CLI).
 
-To track an upstream issue, add it to `watched-issues.json` in the `ai` repo (see [Tracking upstream issues](../../AGENTS.md#tracking-upstream-issues)); don't open a tracking issue in this repo.
+To track an upstream issue, add it to `watched-issues.json` in [`elviskahoro/confingy`](https://github.com/elviskahoro/confingy) (see [Tracking upstream issues](../../AGENTS.md#tracking-upstream-issues)); don't open a tracking issue in this repo.
