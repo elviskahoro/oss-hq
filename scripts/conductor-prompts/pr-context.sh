@@ -6,13 +6,17 @@ base=""
 pr_url=none
 pr_number=none
 pr_head_sha=none
+pr_mergeable=unknown
+pr_merge_state=unknown
 error_file="$(mktemp 2>/dev/null || true)"
 if [ -z "$error_file" ]; then
   echo "warning: could not create a temporary error file; skipping PR metadata"
 else
   trap 'rm -f "$error_file"' EXIT
-  if pr_info="$(gh pr view --json state,baseRefName,url,number,headRefOid --jq '[.state,.baseRefName,.url,(.number|tostring),.headRefOid] | map(if . == null then "" else tostring end) | join("\u001f")' 2>"$error_file")"; then
-    IFS=$'\x1f' read -r pr_state base pr_url pr_number pr_head_sha <<< "$pr_info"
+  if pr_info="$(gh pr view --json state,baseRefName,url,number,headRefOid,mergeable,mergeStateStatus --jq '[.state,.baseRefName,.url,(.number|tostring),.headRefOid,.mergeable,.mergeStateStatus] | map(if . == null then "" else tostring end) | join("\u001f")' 2>"$error_file")"; then
+    IFS=$'\x1f' read -r pr_state base pr_url pr_number pr_head_sha pr_mergeable pr_merge_state <<< "$pr_info"
+    [ -n "$pr_mergeable" ] || pr_mergeable=unknown
+    [ -n "$pr_merge_state" ] || pr_merge_state=unknown
     if [ "$pr_state" != "OPEN" ]; then echo "PR is $pr_state; use local or user-provided errors, not active PR checks"; fi
   else
     pr_error="$(cat "$error_file")"
@@ -42,7 +46,10 @@ if [ -n "$base" ]; then
 else
   echo "warning: no base could be determined; continuing without branch context"
 fi
-printf 'PR context: state=%s url=%s number=%s head_sha=%s\n' "$pr_state" "$pr_url" "$pr_number" "$pr_head_sha"
+printf 'PR context: state=%s url=%s number=%s head_sha=%s mergeable=%s merge_state=%s\n' "$pr_state" "$pr_url" "$pr_number" "$pr_head_sha" "$pr_mergeable" "$pr_merge_state"
+if [ "$pr_state" = "OPEN" ] && { [ "$pr_mergeable" = "CONFLICTING" ] || [ "$pr_merge_state" = "DIRTY" ]; }; then
+  echo "MERGE CONFLICT: PR is $pr_mergeable ($pr_merge_state) — do not watch or fix checks first; resolve the conflict (resolve-merge-conflicts prompt) and push, then re-check."
+fi
 if [ "$pr_state" = "OPEN" ]; then
   gh pr checks
   checks_status=$?

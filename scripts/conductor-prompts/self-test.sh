@@ -27,7 +27,11 @@ mkdir "$tmp/bin"
 cat > "$tmp/bin/gh" <<'GH'
 #!/usr/bin/env bash
 case "$1 $2" in
-  "pr view") echo 'no pull requests found' >&2; exit 1 ;;
+  "pr view")
+    if [ -n "${GH_FAKE_MERGEABLE:-}" ]; then
+      printf 'OPEN\037main\037https://example/1\0371\037abc\037%s\037DIRTY\n' "$GH_FAKE_MERGEABLE"; exit 0
+    fi
+    echo 'no pull requests found' >&2; exit 1 ;;
   "pr list") exit 0 ;;
   "repo view") echo main ;;
   "pr create"|"pr edit") echo "gh $*" >> "$GH_LOG" ;;
@@ -67,6 +71,12 @@ if grep -q "gh pr create --base main --head acme:feature" "$GH_LOG" && grep -q "
 
 check "pr-context: never blocks" 0 bash "$here/pr-context.sh"
 has "pr-context: base" "Base for context: main"
+has "pr-context: mergeable unknown without PR" "mergeable=unknown"
+export GH_FAKE_MERGEABLE=CONFLICTING
+check "pr-context: conflicting PR still never blocks" 0 bash "$here/pr-context.sh"
+has "pr-context: surfaces MERGE CONFLICT before checks" "MERGE CONFLICT:"
+has "pr-context: reports mergeable state" "mergeable=CONFLICTING merge_state=DIRTY"
+unset GH_FAKE_MERGEABLE
 check "conflict-context runs" 0 bash "$here/conflict-context.sh"
 check "conflict-check: clean tree" 0 bash "$here/conflict-check.sh"
 printf '<<<<<<< HEAD\nx\n=======\ny\n>>>>>>> o\n' > g; git add g
@@ -95,6 +105,13 @@ for prompt in "$prompt_source" "$prompt_settings"; do
     ok "create-pr: preview-only requests stop before publication in $prompt"
   else
     bad "create-pr: preview-only requests stop before publication in $prompt"
+  fi
+  if grep -Fq '**Conflicts outrank checks — check `mergeable` before watching (required).**' "$prompt" &&
+    grep -Fq 'do not start or continue `--watch`' "$prompt" &&
+    grep -Fq 'git merge-tree --write-tree --name-only origin/<confirmed-base> HEAD' "$prompt"; then
+    ok "create-pr: mergeable gate before check watch in $prompt"
+  else
+    bad "create-pr: mergeable gate before check watch missing in $prompt"
   fi
   if grep -Fq 'Required checks outrank review checks — always.' "$prompt" &&
     grep -Fq 'Roborev-clean or `pullfrog-approval`-green never ends this loop, never counts as "checks pass"' "$prompt" &&

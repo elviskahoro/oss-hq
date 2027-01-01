@@ -22,7 +22,9 @@ The "Fix errors" button fires when something is red: failing CI checks, a failin
 
 PR and base metadata are context, not prerequisites for fixing local or user-provided errors. Report unavailable metadata and continue. A closed or merged PR does not block this workflow; use its base only for context and do not treat its checks as active failures.
 
-Run `git status`, `git branch --show-current`, and helper `pr-context` as one parallel batch. `pr-context` refreshes `origin`, then prints the base for context, the branch log, a `PR context:` line, and `gh pr checks` output when a PR is open. It never blocks local fixes.
+Run `git status`, `git branch --show-current`, and helper `pr-context` as one parallel batch. `pr-context` refreshes `origin`, then prints the base for context, the branch log, a `PR context:` line (including `mergeable`/`merge_state`), and `gh pr checks` output when a PR is open. It never blocks local fixes.
+
+- **Merge conflicts outrank checks.** If `pr-context` prints a `MERGE CONFLICT:` line (`mergeable=CONFLICTING`), stop — do not fix or wait on CI checks on a HEAD GitHub cannot merge. Follow `resolve-merge-conflicts.md` instead: merge/rebase the base, resolve, push, then return here. (`mergeable=UNKNOWN` just means GitHub is still computing; re-check `gh pr view --json mergeable,mergeStateStatus` in a few seconds rather than assuming clean.)
 
 - Uncommitted changes you didn't make: leave them alone. Don't stash, reset, or discard them. Fold them in only if they are clearly part of the failure.
 - If the branch has a PR, its failing checks are the primary error list. If there is no PR, the errors come from the user's message, the workspace error output, or a local run of the repo's build/test/lint commands.
