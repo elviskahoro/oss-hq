@@ -194,7 +194,7 @@ Closes #NNN
 <Required, never drop. One of: "clean after N fix rounds", "clean after N fix rounds; not rerun — lint/test-only fixes since the last clean run" (Step 5's delta test), "unavailable (reason)" or "findings remain (N)". `findings remain (N)` needs explicit user acceptance before publishing; `unavailable (reason)` does not, but must be stated here. List any findings the user accepted.>
 
 ## Checks
-<Required, never drop. When every required check passes: "all green (gh pr checks <n>)". While Step 13 is still fixing failures you may say "failing: <check> — fix pushed" or similar, but never hand back the PR with only "pending — watching CI" while a required check is red. Never "none yet" right after push: retry until checks report.>
+<Required, never drop. When every required check passes: "all green (gh pr checks <n>)". While Step 13 is still fixing failures you may say "failing: <check> — fix pushed" or similar, but never hand back the PR with only "pending — watching CI" while a required check is red. Never "none yet" right after push: retry until checks report. A Roborev-clean or `pullfrog-approval`-green result never substitutes for a failing or pending required check — name the required check first and fix it before reporting any review check as a win.>
 
 ## Links
 - GitHub issue: #NNN (the tracker; a Linear ticket, if one supplied context, belongs linked from the GitHub issue — not here as the tracking link)
@@ -301,9 +301,11 @@ gh issue comment <number> --repo <owner/repo> --body "Addressed in <PR URL from 
 
 ### Resolve review comments you have addressed
 
-**"Fix the failing CI/CD checks" always includes `pullfrog-approval`.** When the user says to fix failing checks (or CI/CD), that covers more than red test jobs: if `pullfrog-approval` hasn't passed, getting it to pass is part of the request. Don't report checks as fixed while it is failing or pending.
+**Required checks outrank review checks — always.** When the user says to fix failing checks (or CI/CD), fix every failing **required** check (lint/trunk, tests, integration, RWX pipelines) first. Roborev and `pullfrog-approval` are last in that queue, never first: a clean Roborev run or a green `pullfrog-approval` is worthless while any required check on the same HEAD is failing or pending, and never stops the fix loop, the handoff, or a merge suggestion from being blocked on the required check. Only once every required check passes on the current HEAD does a red or pending `pullfrog-approval` fall to you to fix below — and never wait on Pullfrog (or rerun Roborev) while a required check is red: fix and push the required-check fix, re-watch, and let Pullfrog re-review the new HEAD.
 
-### Fixing `pullfrog-approval` (follow every step, in order)
+### Fixing `pullfrog-approval` (last, after required checks pass; follow every step, in order)
+
+**Precondition:** every required check on the current HEAD is passing. If one is failing or still pending, go to Step 13's required-check fix loop instead — do not work pullfrog threads, comment `@pullfrog`, or wait on its run first; any push fixing the required check supersedes the HEAD Pullfrog reviewed anyway.
 
 `pullfrog-approval` is a gate, not a test. It stays red or pending while pullfrog has **unresolved review threads** on the PR or hasn't re-reviewed your latest push. Its logs say nothing useful, and rerunning the check does nothing. Do all of this without being told. Get `<owner>/<repo>` from `gh repo view --json nameWithOwner` and `<pr-number>` from `gh pr view --json number`.
 
@@ -346,7 +348,7 @@ Do not:
 - Use `gh run rerun` or the check's re-run button for pullfrog.
 - Comment `@pullfrog` while a pullfrog run is in progress.
 - Hunt through the check's logs.
-- Report "fixed" while `pullfrog-approval` is failing or pending.
+- Report "fixed" while `pullfrog-approval` is failing or pending **and every required check passes** — while a required check is red, report that required check as the blocker instead; a pullfrog fix never outranks it.
 
 ### Other review threads
 
@@ -354,7 +356,7 @@ Threads from roborev and humans must not stay open once the issue they raise is 
 
 ### Step 13: Watch CI and fix failures until green, then report status
 
-Always watch the checks yourself; never ask the user whether to run `gh pr checks --watch`, and never report "no checks yet" as a stopping point. Merging is never automatic, but getting the checks green is part of creating the PR — don't hand back a PR with red or pending CI and wait to be told to fix it. **Loop until every RWX pipeline passes**, and until `pullfrog-approval` passes: no stopping after one green run or one fix. After the PR is open, loop:
+Always watch the checks yourself; never ask the user whether to run `gh pr checks --watch`, and never report "no checks yet" as a stopping point. Merging is never automatic, but getting the checks green is part of creating the PR — don't hand back a PR with red or pending CI and wait to be told to fix it. **Loop until every required check passes** (lint/trunk, tests, integration, every RWX pipeline); only then, with required checks green on that HEAD, loop on `pullfrog-approval` and any review threads. Roborev-clean or `pullfrog-approval`-green never ends this loop, never counts as "checks pass", and never justifies a handoff or merge suggestion while a required check is failing or pending — if the review checks are green and a required check is not, the PR is not done and the required check is the next fix. No stopping after one green run or one fix. After the PR is open, loop:
 
 **Fail-fast watch (required).** After each push, use `gh pr checks <pr-number> --watch --fail-fast`. That flag stops as soon as any check reports `fail` — **do not** keep waiting for slower checks (pytest, integration, benchmarks, pullfrog) on a commit that already has a red required check (lint/trunk often fails in seconds; waiting out the full matrix wastes time and leaves red checks unfixed). If `--watch` is unavailable, poll `gh pr checks <pr-number>` every 30–60s but **stop polling and start fixing** the moment any required check is `fail`.
 
@@ -377,13 +379,13 @@ Do not wait for pytest, integration, or other long jobs to finish on a commit th
 - RWX: `rwx runs list --branch <branch>`, then `rwx runs cancel <run-id>` for in-progress runs on superseded SHAs. RWX run definitions with `on-overflow: cancel-running` also drop stale runs when a new push starts.
 
 1. Fail-fast watch per above. Treat "no checks reported yet" right after pushing as pending and retry for a couple of minutes before concluding there are none.
-2. When any check fails, follow the **first failure → fix loop** above before waiting on remaining checks. If an RWX pipeline failed, you may re-run locally with `rwx run .rwx/<file>.yml --wait --fail-fast` on the matching pipeline before pushing when that is faster than another PR round-trip; push the fix either way. If `pullfrog-approval` fails, don't rerun it or hunt through logs: follow "Fixing `pullfrog-approval`" above, Steps A to G (fix every thread, push, resolve, and comment `@pullfrog` only if it isn't already running). A local commit does not count; an unpushed fix leaves the check failing. For any other failing check, reproduce locally where possible, fix the root cause, run the relevant local tests, commit, and push. The branch is now published: prefer follow-up commits, but amending or rebasing is fine when it gives a cleaner history; push rewrites with `--force-with-lease` without asking. Do **not** rerun `rwx run .rwx/roborev.yml --wait` merely because a check fix was pushed: rerun only when the delta since the last clean run changes structure or design (Step 5's delta test), not for linter/formatter or test-only fixes. When a rerun is needed and it fails or is missing, that is `unavailable (reason)`: proceed without asking, and disclose it.
+2. When any **required** check fails, follow the **first failure → fix loop** above before waiting on remaining checks — and before touching `pullfrog-approval` or Roborev at all, whatever their state. If an RWX pipeline failed, you may re-run locally with `rwx run .rwx/<file>.yml --wait --fail-fast` on the matching pipeline before pushing when that is faster than another PR round-trip; push the fix either way. Only when every required check passes on the current HEAD and `pullfrog-approval` alone still fails: don't rerun it or hunt through logs; follow "Fixing `pullfrog-approval`" above, Steps A to G (fix every thread, push, resolve, and comment `@pullfrog` only if it isn't already running). A local commit does not count; an unpushed fix leaves the check failing. For any other failing check, reproduce locally where possible, fix the root cause, run the relevant local tests, commit, and push. The branch is now published: prefer follow-up commits, but amending or rebasing is fine when it gives a cleaner history; push rewrites with `--force-with-lease` without asking. Do **not** rerun `rwx run .rwx/roborev.yml --wait` merely because a check fix was pushed: rerun only when the delta since the last clean run changes structure or design (Step 5's delta test), not for linter/formatter or test-only fixes. When a rerun is needed and it fails or is missing, that is `unavailable (reason)`: proceed without asking, and disclose it.
 3. After each push, resolve the review threads your fix addressed (see "Resolve review comments you have addressed" above) and check for newly posted review comments; fix and resolve those too.
 4. Go back to step 1 with the new run.
 
-Repeat until every required check, including all RWX pipelines and `pullfrog-approval`, passes and no addressed review thread remains unresolved. Stop and ask the user only when blocked: the failure needs a product/architecture decision, is a flaky or infrastructure failure (never `pullfrog-approval`) unrelated to the change that two reruns (`gh run rerun <run-id> --failed`) don't clear, needs secrets or permissions you lack, or the same check still fails after three distinct fix attempts. Report what you tried in that case.
+Repeat in this order until every required check passes and — only after that, on the same HEAD — `pullfrog-approval` passes and no addressed review thread remains unresolved. A required check going red on a later push sends you straight back to the required-check loop, ahead of any pullfrog or roborev work. Stop and ask the user only when blocked: the failure needs a product/architecture decision, is a flaky or infrastructure failure (never `pullfrog-approval`) unrelated to the change that two reruns (`gh run rerun <run-id> --failed`) don't clear, needs secrets or permissions you lack, or the same check still fails after three distinct fix attempts. Report what you tried in that case.
 
-Suggest a merge only when every check is confirmed passing (`gh pr checks` shows all green, with none pending, unchecked, or failing) and no addressed review thread remains open. Otherwise omit any merge suggestion and list what is pending, failing, or unverified. When it is confirmed, suggest merging with the GitHub CLI and wait for the user to say yes:
+Suggest a merge only when every required check is confirmed passing (`gh pr checks` shows all required green, with none pending, unchecked, or failing) and no addressed review thread remains open. Roborev-clean and `pullfrog-approval`-green alone never meet this bar while a required check is red or pending — list that required check as the blocker instead. Otherwise omit any merge suggestion and list what is pending, failing, or unverified. When it is confirmed, suggest merging with the GitHub CLI and wait for the user to say yes:
 
 ```bash
 gh pr merge <pr-number> --squash
@@ -551,6 +553,7 @@ What's wrong: the Summary paraphrases the diff, the Test plan has no reasoning, 
 | Requiring draft approval after a direct request to publish | Adds a redundant approval gate and blocks the requested action | Follow Step 0; preview only when requested or when intent is unclear |
 | Inheriting the default 🤖 footer | Violates the repo's no-AI-attribution rule | Strip it from the body |
 | Trusting a clean roborev as proof the code runs | Roborev reviews the diff, not test execution — a hardcoded test assertion (e.g. a literal YAML `if:` string) can still fail in CI | Run the mirrored test file / grep for affected literals before roborev (Step 5) |
+| Treating Roborev-clean / `pullfrog-approval`-green as "checks pass" while a required check is red | Review checks don't block merge on their own; lint/test/RWX failures do — a green review check over a red required check is a failed PR handed back as done | Required checks first, in Step 13's loop and in the handoff; pullfrog/roborev threads only once required checks are green on that HEAD |
 | Using "WIP" in title instead of `--draft` | Title noise; doesn't actually mark the PR as draft | Use `gh pr create --draft` and a clean title |
 | Linking to the PR's own branch name as "context" | The branch is implicit; this is noise | Only link to artifacts that aren't already obvious from the PR |
 | Forgetting the linked GitHub issue entirely | Issue lingers open after merge with no trace back to the PR that fixed it | Resolve it in Step 2, `Closes #NNN` in Step 7, record disposition in Step 9, comment in Step 12b |
@@ -560,6 +563,7 @@ What's wrong: the Summary paraphrases the diff, the Test plan has no reasoning, 
 ## Red flags (stop and rethink)
 
 - **About to make the first `git push` without running `rwx run .rwx/roborev.yml --wait` first.** This is the repository-wide roborev gate defined in the repo's agent instructions; no PR should skip it. Later pushes that only fix failed checks (linters, tests) do not rerun it — see Step 5's delta test.
+- **About to hand back, or suggest merging, a PR because Roborev is clean or `pullfrog-approval` is green while a required check is failing or pending.** Review-green never overrides required-red (Step 13): fix the required check first.
 - **About to `git push` with more commits than the PR needs.** Squash to a coherent set first (Step 4); don't rely on GitHub's "Squash and merge" button to clean up history before review.
 - Drafting a PR with no GitHub issue, no design artifact, and no conversation-derived motivation.
 - About to create a Linear ticket to track this PR's work or a follow-up, instead of a GitHub issue in the owning repo.

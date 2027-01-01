@@ -96,7 +96,16 @@ for prompt in "$prompt_source" "$prompt_settings"; do
   else
     bad "create-pr: preview-only requests stop before publication in $prompt"
   fi
+  if grep -Fq 'Required checks outrank review checks — always.' "$prompt" &&
+    grep -Fq 'Roborev-clean or `pullfrog-approval`-green never ends this loop, never counts as "checks pass"' "$prompt" &&
+    grep -Fq '**Precondition:** every required check on the current HEAD is passing.' "$prompt"; then
+    ok "create-pr: required checks outrank roborev/pullfrog in $prompt"
+  else
+    bad "create-pr: required-checks-first ordering missing in $prompt"
+  fi
   for stale in \
+    '"Fix the failing CI/CD checks" always includes `pullfrog-approval`' \
+    'Loop until every RWX pipeline passes**, and until `pullfrog-approval` passes' \
     'approved Step 8 preview' \
     'user-confirmation gate' \
     'preview remains accurate' \
