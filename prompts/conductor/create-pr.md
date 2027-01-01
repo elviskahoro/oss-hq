@@ -18,7 +18,7 @@ Concretely:
 - Lead with the **problem**, not the change.
 - Name the **alternatives** you considered, briefly. Skip if there were no meaningful ones.
 - Call out what reviewers should **scrutinize**, not what they should take on faith.
-- Link the **breadcrumb trail** — GitHub issue, design spec/plan, predecessor PR. (Never a Linear ticket: GitHub issues in the owning repo are the tracker for PR work.)
+- Link the **breadcrumb trail** — GitHub issue, design spec/plan, predecessor PR. (Never a Linear ticket: GitHub issues in the owning repo are the tracker for PR work.) The GitHub issue reference is the tracking link and goes on line 1 of the body (Step 7). A tool-generated session/trail link (e.g. an Entire trail URL) is never a substitute for it, never the tracking link, and never precedes it; if tooling prepends one, move it under Links or strip it.
 - **Never** summarize the diff. The reviewer is about to read it.
 
 A reader who skims your description should walk away with the mental model needed to read the diff with intention.
@@ -176,7 +176,7 @@ Use this template. **Drop sections that have nothing meaningful in them** — a 
 
 ```markdown
 Closes #NNN
-<Issue line goes FIRST, outside every droppable section, so dropping Links can never drop it. Mandatory for each same-repo issue Step 2 confirmed this PR fully resolves; use `Refs #NNN` for partial or cross-repo; delete the line only when Step 2 found no issue.>
+<Issue line goes FIRST — literally line 1 of the body, outside every droppable section, so dropping Links can never drop it, and with nothing above it: no HTML comment, badge, or tool-generated session/trail link (e.g. an Entire trail URL) may precede it. The GitHub issue is the tracker; a trail link is never its substitute. If tooling prepends such a block, move it to Links or strip it before submitting (Step 12's first-line check enforces this). Mandatory for each same-repo issue Step 2 confirmed this PR fully resolves; use `Refs #NNN` for partial or cross-repo; delete the line only when Step 2 found no issue — and then line 1 is the `No issue: <reason>` line or `## Why`, never a trail link.>
 
 ## Why
 <1-3 paragraphs. Lead with the problem or constraint. State the motivation. Reference upstream context (GitHub issue, spec) by link, not paraphrase. The reviewer should finish this section understanding what would happen if the PR were *not* merged.>
@@ -201,6 +201,7 @@ Closes #NNN
 - Spec: design/backlog-...-spec-01.md
 - Plan: design/backlog-...-plan-01.md
 - Related PRs: #NNN
+- Session/trail (supplementary context only, never the tracker): <tool-generated trail URL, e.g. Entire — only if tooling produced one; it never replaces the GitHub issue reference on line 1>
 ```
 
 Section guidance:
@@ -277,9 +278,9 @@ If Step 1 found an open PR for this branch, update it with `gh pr edit <number> 
 
 **Hard gate before running `gh pr create` or `gh pr edit`: for every same-repo GitHub issue Step 2 determined this PR fully resolves, the final body must contain a `Closes #NNN` / `Fixes #NNN` / `Resolves #NNN` line for *that specific* issue number — one PR can fully resolve more than one issue, and each needs its own closing reference, not just the first.** This is a real known failure mode, not a hypothetical: gtm-sdk#609 was fully fixed by gtm-sdk#628, but the drafted body only listed "gtm-sdk#609" under Links without a closing keyword, so GitHub never auto-closed it and it sat open until manually closed later. A "the plan said to add it" belief is not sufficient; grep the body file for each number before submitting.
 
-Write the final body to a file (real newlines, not `\n`), then check each fully-resolved issue with `grep -qiE '(closes|fixes|resolves) #<number>\b' <body-file>` once per issue, substituting the real number (a literal `#NNN` is a failure) and reject any leftover `<...>`, `NNN`, or `TODO` placeholders in the title and body. Then run `gh pr create --base <base> --head <push_head> --title ... --body-file <file>`, or `gh pr edit <number> --title ... --body-file <file>` if Step 1 found an open PR.
+Write the final body to a file (real newlines, not `\n`), then check each fully-resolved issue with `grep -qiE '(closes|fixes|resolves) #<number>\b' <body-file>` once per issue, substituting the real number (a literal `#NNN` is a failure), **and check line 1**: `head -n 1 <body-file> | grep -qiE '^(closes|fixes|resolves|refs) #<number>\b'`. A closing keyword that appears only lower in the body fails this gate even when the anywhere-grep passes — the known case is a tool-prepended session/trail block (e.g. an Entire trail link between `entire-trail-link` markers) sitting on line 1 with the issue demoted into Links, which reads as if the trail link replaced the tracker. For partial/cross-repo work the line-1 keyword is `Refs`; when Step 2 found no issue, line 1 must be the `No issue: <reason>` line or `## Why`, never a trail link. Also reject any leftover `<...>`, `NNN`, or `TODO` placeholders in the title and body. Then run `gh pr create --base <base> --head <push_head> --title ... --body-file <file>`, or `gh pr edit <number> --title ... --body-file <file>` if Step 1 found an open PR.
 
-If the grep finds a missing closing keyword, **stop and fix the body** — don't proceed with a body that silently downgraded to a bare reference. If Step 2 flagged partial/cross-repo instead, do not list that issue number and don't add the keyword.
+If the grep finds a missing closing keyword, or line 1 is not the issue line, **stop and fix the body** — don't proceed with a body that silently downgraded to a bare reference; move any prepended tool/trail block under Links or strip it and restore the issue line to line 1. If Step 2 flagged partial/cross-repo instead, do not list that issue number and don't add the keyword.
 
 After the PR exists, release the claim: if you hold `status::in_progress` on a fully-resolved issue, remove it (`gh issue edit <number> --remove-label status::in_progress`); the `Closes #NNN` line is the done signal. Also check the issue has a `type::*` label and add the matching Conventional Commits one if missing. Skip when Step 1 found no claim to release.
 
@@ -554,6 +555,7 @@ What's wrong: the Summary paraphrases the diff, the Test plan has no reasoning, 
 | Linking to the PR's own branch name as "context" | The branch is implicit; this is noise | Only link to artifacts that aren't already obvious from the PR |
 | Forgetting the linked GitHub issue entirely | Issue lingers open after merge with no trace back to the PR that fixed it | Resolve it in Step 2, `Closes #NNN` in Step 7, record disposition in Step 9, comment in Step 12b |
 | Drafting `Closes #NNN` in Step 7 but the final body sent to `gh pr create` drops it (edits, re-drafts, template drift) | Issue never auto-closes even though Step 2/9 correctly flagged full resolution — happened for real on gtm-sdk#609/#628 | Step 12's grep of the literal body file being submitted, not what Step 7 intended to write |
+| Tooling prepends a session/trail block (e.g. an Entire trail link) above line 1, demoting `Closes #NNN` into Links | The trail link reads as the tracker and the GitHub issue is invisible at a skim — happened for real on linear-inbox#983 (trail 1334 on line 1, `Closes #982` buried in Links) | Step 12's first-line check (`head -n 1` must match the issue line); move the trail block under Links or strip it — never treat it as the tracking reference |
 
 ## Red flags (stop and rethink)
 
